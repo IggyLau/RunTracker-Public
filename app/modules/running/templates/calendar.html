@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% set page = "calendar" %}
+{% block title %}{{ first.strftime('%B %Y') }}{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<div class="month-head">
+  <a class="nav-arrow" href="/running/calendar?month={{ prev_m.strftime('%Y-%m') }}" aria-label="Previous month">‹</a>
+  <h1>{{ first.strftime('%B %Y') }}</h1>
+  <a class="nav-arrow" href="/running/calendar?month={{ next_m.strftime('%Y-%m') }}" aria-label="Next month">›</a>
+  <span class="month-sum">{{ month_count }} run{{ 's' if month_count != 1 }} · {{ '%.1f' % month_km }} km</span>
+</div>
+
+<div class="cal-wrap {{ 'has-detail' if detail }}">
+  <table class="cal">
+    <thead><tr>{% for d in ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] %}<th scope="col">{{ d }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+      {% for day in row %}
+        {% set iso = day.isoformat() %}
+        <td class="{{ 'other' if day.month != first.month }} {{ 'today' if day == today }}">
+          <span class="daynum">{{ day.day }}</span>
+          {% set sl = sleep.get(iso) %}
+          {% if sl %}
+            {% if sl.ok %}
+            <div class="sleep" data-tip="{{ sl.tip }}" tabindex="0"><span class="sleep-t">{{ sl.text }}</span><span class="sleep-bar"><i style="width: {{ sl.pct }}%"></i></span></div>
+            {% else %}
+            <div class="sleep na" data-tip="{{ sl.tip }}" tabindex="0"><span class="sleep-t">NA</span></div>
+            {% endif %}
+          {% endif %}
+          {% for a in by_day.get(iso, []) %}
+            {% set role = roles.get(a.id) %}
+            {% set tag = role.tag if role else '' %}
+            {% if not is_run(a) %}
+            <a class="run act {{ 'sel' if detail and detail.run.id == a.id }}"
+               href="/running/calendar?month={{ first.strftime('%Y-%m') }}&run={{ a.id }}"
+               title="{{ a.name or act_label(a) }}">
+              <span class="act-label">{{ act_label(a) }}</span>
+              <span class="act-sum">{{ act_summary(a) }}</span>
+            </a>
+            {% else %}
+            <a class="run tag-{{ tag or 'none' }} {{ 'sel' if detail and detail.run.id == a.id }}"
+               href="/running/calendar?month={{ first.strftime('%Y-%m') }}&run={{ a.id }}"
+               title="{{ a.name or 'Run' }}">
+              {% if tag %}<span class="tag">{{ tag }}</span>{% endif %}
+              <span class="dist">{{ '%.1f' % (a.distance / 1000) }}<span class="unit"> km</span></span>
+            </a>
+            {% endif %}
+          {% endfor %}
+        </td>
+      {% endfor %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  {% if detail %}
+  {% set a = detail.run %}{% set role = detail.role %}
+  {% if not detail.is_run %}
+  <aside class="detail" aria-label="Activity details">
+    <div class="detail-head">
+      <div>
+        <p class="eyebrow">{{ detail.date.strftime('%a %b %-d') }} · {{ a.start_date_local[11:16] }}</p>
+        <h2>{{ a.name or detail.label }}</h2>
+        <p class="sub">{{ detail.label }}</p>
+      </div>
+      <a class="close" href="/running/calendar?month={{ first.strftime('%Y-%m') }}" aria-label="Close">✕</a>
+    </div>
+    {% if detail.sleep %}
+    <p class="sleep-line {{ '' if detail.sleep.ok else 'na' }}">{{ 'Night before: ' ~ detail.sleep.tip if detail.sleep.ok else 'Night before: no sleep tracked' }}</p>
+    {% endif %}
+    <dl class="stats">
+      {% if detail.duration %}<div><dt>Time</dt><dd>{{ detail.duration }}</dd></div>{% endif %}
+      {% if a.distance and a.distance > 0 %}<div><dt>Distance</dt><dd>{{ '%.2f' % (a.distance / 1000) }} km</dd></div>{% endif %}
+      {% if a.average_heartrate %}<div><dt>Avg HR</dt><dd>{{ a.average_heartrate|round|int }}</dd></div>{% endif %}
+      {% if a.elev_gain and a.elev_gain > 0 %}<div><dt>Climb</dt><dd>{{ a.elev_gain|round|int }} <small>m</small></dd></div>{% endif %}
+    </dl>
+  </aside>
+  {% else %}
+  <aside class="detail" aria-label="Run details">
+    <div class="detail-head">
+      <div>
+        <p class="eyebrow">{{ detail.date.strftime('%a %b %-d') }} · {{ a.start_date_local[11:16] }}</p>
+        <h2>{{ a.name or 'Run' }}</h2>
+      </div>
+      <a class="close" href="/running/calendar?month={{ first.strftime('%Y-%m') }}" aria-label="Close">✕</a>
+    </div>
+    {% if detail.sleep %}
+    <p class="sleep-line {{ '' if detail.sleep.ok else 'na' }}">{{ 'Night before: ' ~ detail.sleep.tip if detail.sleep.ok else 'Night before: no sleep tracked' }}</p>
+    {% endif %}
+    <dl class="stats">
+      <div><dt>Distance</dt><dd>{{ '%.2f' % (a.distance / 1000) }} km</dd></div>
+      <div><dt>Time</dt><dd>{{ (a.moving_time // 3600) ~ ':' if a.moving_time >= 3600 }}{{ '%02d' % ((a.moving_time % 3600) // 60) if a.moving_time >= 3600 else (a.moving_time // 60) }}:{{ '%02d' % (a.moving_time % 60) }}</dd></div>
+      <div><dt>Pace</dt><dd>{{ detail.pace|pace }} /km</dd></div>
+      {% if a.average_heartrate %}<div><dt>Avg HR</dt><dd>{{ a.average_heartrate|round|int }}</dd></div>{% endif %}
+    </dl>
+
+    <div class="role">
+      {% if role and role.slot %}
+        <p><span class="tag big tag-{{ role.tag }}">{{ role.tag }}</span> Counted as <b>{{ role.slot.label }}</b>
+          {% if role.result.manual %}<span class="chip">set by you</span>{% endif %}</p>
+        {% if role.slot.text %}<p class="sub">Plan: {{ role.slot.text }}</p>{% endif %}
+        {% if role.result.summary %}<p class="result">{{ role.result.summary }}</p>{% endif %}
+        {% for z in role.result.zones %}{% for n in z.notes %}<p class="note">{{ z.zone }}: {{ n }}</p>{% endfor %}{% endfor %}
+      {% elif role %}
+        <p><span class="tag big tag-E">E</span> Counted as an <b>easy run</b>
+          {% if detail.assigned == 'easy' %}<span class="chip">set by you</span>{% endif %}</p>
+        {% for f in role.flags %}<span class="flag">{{ f }}</span>{% endfor %}
+      {% else %}
+        <p class="sub">Outside the plan dates.</p>
+      {% endif %}
+    </div>
+
+    {% if detail.week %}
+    <div class="setas">
+      <p class="slot-label">Set as</p>
+      <div class="setas-btns">
+        {% for s in detail.week.slots %}
+          <form method="post" action="/running/runs/{{ a.id }}/assign">
+            <input type="hidden" name="slot" value="{{ s.id }}">
+            <button class="btn small {{ 'on' if role and role.slot and role.slot.id == s.id }}" type="submit">{{ s.id if s.id != 'RACE' else 'Race' }}</button>
+          </form>
+        {% endfor %}
+        <form method="post" action="/running/runs/{{ a.id }}/assign">
+          <input type="hidden" name="slot" value="easy">
+          <button class="btn small {{ 'on' if role and not role.slot }}" type="submit">Easy</button>
+        </form>
+        {% if detail.assigned %}
+        <form method="post" action="/running/runs/{{ a.id }}/assign">
+          <input type="hidden" name="slot" value="auto">
+          <button class="btn small ghost" type="submit">Back to automatic</button>
+        </form>
+        {% endif %}
+      </div>
+      <a class="link" href="/running/week?n={{ detail.week.n }}">Open week {{ detail.week.n }} →</a>
+    </div>
+    {% endif %}
+
+    {% set st = detail.stats %}
+    {% if st.cad or st.stride or st.climb is not none or st.drift is not none %}
+    <dl class="runstats">
+      {% if st.cad %}<div data-tip="Average steps per minute while running (walking left out)"><dt>Cadence</dt><dd>{{ st.cad|round|int }} <small>spm</small></dd></div>{% endif %}
+      {% if st.stride %}<div data-tip="Average distance per step while running"><dt>Stride</dt><dd>{{ '%.2f' % st.stride }} <small>m</small></dd></div>{% endif %}
+      {% if a.elev_gain is not none %}<div data-tip="Metres climbed, from the watch"><dt>Climb</dt><dd>{{ a.elev_gain|round|int }} <small>m</small></dd></div>{% endif %}
+      {% if st.drift is not none %}<div data-tip="How much less distance per heartbeat in the second half than the first (first 10 min skipped). Under 5% on an easy run is a good aerobic sign."><dt>HR drift</dt><dd>{{ '%.1f' % st.drift }} <small>%</small></dd></div>{% endif %}
+    </dl>
+    {% endif %}
+
+    {% if detail.sections|length > 1 %}
+    <h3>Sections</h3>
+    <ol class="sections">
+      {% for b in detail.sections %}
+        <li class="z-{{ b.zone }}"><span class="zname">{{ {'E': 'Easy / jog', 'TENK': '10k pace', 'M': 'Marathon', 'T': 'Threshold', 'I': 'Intervals', 'R': 'Reps'}[b.zone] }}</span>
+          <span>{{ '%.2f' % (b.metres / 1000) }} km</span><span>{{ (b.seconds // 60)|int }}:{{ '%02d' % (b.seconds % 60)|int }}</span><b>{{ b.pace|pace }}</b></li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+
+    <div class="splits-head">
+      <h3>Splits</h3>
+      {% if detail.splits and detail.has_hr %}
+      <div class="seg" role="radiogroup" aria-label="Show">
+        <input type="radio" name="sv" id="sv-pace" value="pace" checked><label for="sv-pace">Pace</label>
+        <input type="radio" name="sv" id="sv-hr" value="hr"><label for="sv-hr">Heart rate</label>
+        <input type="radio" name="sv" id="sv-both" value="both"><label for="sv-both">Both</label>
+      </div>
+      {% endif %}
+    </div>
+    {% if detail.splits %}
+    {% set paces = detail.splits|map(attribute='pace')|list %}
+    {% set fastest = paces|min %}{% set slowest = [paces|max, fastest + 180]|min %}
+    {% set hrs = detail.splits|selectattr('hr')|map(attribute='hr')|list %}
+    {% set hr_lo = (hrs|min - 10) if hrs else 0 %}{% set hr_hi = hrs|max if hrs else 1 %}
+    <table class="splits" id="splits" data-view="pace">
+      <thead><tr>
+        <th scope="col">km</th><th scope="col">Pace</th>{% if detail.has_hr %}<th scope="col">HR</th>{% endif %}
+        <th scope="col" class="c-pace"><span class="h-pace">Pace <span class="hint">faster →</span></span><span class="h-both"><span class="key-bar"></span>Pace <span class="key-hr"></span>Heart rate</span></th>
+        {% if detail.has_hr %}<th scope="col" class="c-hr">Heart rate <span class="hint">higher →</span></th>{% endif %}
+        <th scope="col"><span class="sr">Zone</span></th>
+      </tr></thead>
+      <tbody>
+      {% for sp in detail.splits %}
+        {% set frac = 1 if slowest <= fastest else ([slowest - sp.pace, 0]|max) / (slowest - fastest) %}
+        <tr class="z-{{ sp.zone }}">
+          <td>{{ sp.km if sp.metres >= 999 else '%.2f' % (sp.metres / 1000) }}</td>
+          <td><b>{{ sp.pace|pace }}</b></td>
+          {% if detail.has_hr %}<td>{{ sp.hr or '–' }}</td>{% endif %}
+          {% set hw = (15 + 85 * ([sp.hr - hr_lo, 0]|max) / ([hr_hi - hr_lo, 1]|max))|round|int if sp.hr else 0 %}
+          <td class="barcell c-pace"><span class="sbar" style="width: {{ (15 + 85 * frac)|round|int }}%"></span>{% if hw %}<span class="hline" style="width: {{ hw }}%"></span>{% endif %}</td>
+          {% if detail.has_hr %}<td class="barcell c-hr">{% if sp.hr %}<span class="hbar" style="width: {{ (15 + 85 * ([sp.hr - hr_lo, 0]|max) / ([hr_hi - hr_lo, 1]|max))|round|int }}%"></span>{% endif %}</td>{% endif %}
+          <td class="zcell">{% if sp.zone and sp.zone != 'E' %}<span class="zchip">{{ '10k' if sp.zone == 'TENK' else sp.zone }}</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="sub">Pace and heart rate each have their own scale within this run (longer = faster, longer = higher). Zone chips show the nearest planned pace for each km.
+      {% if not detail.has_hr %}No heart rate recorded for this run.{% endif %}</p>
+    {% else %}
+      <p class="sub">No pace data for this run.</p>
+    {% endif %}
+
+    {% set mt = detail.matched %}
+    <div class="matched">
+      <div class="splits-head"><h3>Matched runs</h3>
+        {% if mt %}<span class="card-sub">{{ 'Same route' if mt.mode == 'route' else 'Similar ' ~ ('easy runs' if mt.kind == 'E' else 'sessions') }} · {{ mt.count }} runs</span>{% endif %}</div>
+      {% if mt %}
+        {% set v = mt.verdict %}
+        {% if v %}
+          {% set d = v.diff|round|int %}
+          <p class="mt-verdict {{ 'up' if d >= 3 else ('down' if d <= -3 else 'flat') }}">
+            {% if d >= 3 %}▲ {{ d }} s/km faster{% elif d <= -3 %}▼ {{ -d }} s/km slower{% else %}● About the same{% endif %}
+            {% if v.metric == 'p150' %}<span>at the same heart rate</span>{% elif v.hr_diff is not none %}<span>at {{ v.hr_diff|abs|round|int }} bpm {{ 'higher' if v.hr_diff > 0 else 'lower' }} heart rate</span>{% endif %}</p>
+          <p class="card-sub">than your usual {{ 'on this route' if mt.mode == 'route' else 'for runs like this' }} (median of {{ v.n }} earlier {{ 'easy runs' if mt.kind == 'E' else 'sessions' }}{% if v.metric == 'p150' %}, easy pace at {{ ref_hr }} bpm{% else %}, raw pace{% endif %})</p>
+        {% else %}<p class="card-sub">Your first run of this kind. Later runs will compare against it.</p>{% endif %}
+
+        {% if mt.spark %}{% set c = mt.spark %}
+        <svg class="chart spark" viewBox="0 0 {{ c.w }} {{ c.h }}" role="img" aria-label="Easy pace at {{ ref_hr }} bpm on each matched run. Higher is fitter.">
+          {% for g in c.grid %}{% if not loop.index0 % 2 %}<line class="grid" x1="{{ c.x0 }}" x2="{{ c.x1 }}" y1="{{ g.y }}" y2="{{ g.y }}"/><text class="ylab" x="{{ c.x1 + 6 }}" y="{{ g.y + 4 }}">{{ g.v|pace }}</text>{% endif %}{% endfor %}
+          <path class="line soft" d="{{ c.path }}"/>
+          {% for q in c.pts %}
+            <a href="/running/calendar?month={{ q.day.strftime('%Y-%m') }}&run={{ q.id }}"><circle class="{{ 'pt now' if q.me else 'dot-run' }}" cx="{{ q.cx }}" cy="{{ q.cy }}" r="{{ 6 if q.me else 3.5 }}"/>
+            <circle class="hit" cx="{{ q.cx }}" cy="{{ q.cy }}" r="10" tabindex="0" data-tip="{{ q.day.strftime('%b %-d') }}: {{ q.p150|pace }}/km at {{ ref_hr }} bpm"/></a>
+          {% endfor %}
+          <text class="xlab" x="{{ c.x0 }}" y="{{ c.h - 3 }}">{{ c.pts[0].day.strftime('%b %-d') }}</text>
+          <text class="xlab" x="{{ c.x1 }}" y="{{ c.h - 3 }}" text-anchor="end">{{ c.pts[-1].day.strftime('%b %-d') }}</text>
+        </svg>
+        <p class="legend">Easy pace at {{ ref_hr }} bpm · higher = fitter · <span class="key-now"></span>this run</p>
+        {% endif %}
+
+        <table class="mt-table">
+          <thead><tr><th scope="col">Date</th><th scope="col">km</th><th scope="col">Pace</th><th scope="col">HR</th><th scope="col">@{{ ref_hr }}</th></tr></thead>
+          <tbody>
+          {% for x in mt.rows %}
+            <tr class="{{ 'me' if x.me }}">
+              <td><a class="link-plain" href="/running/calendar?month={{ x.day.strftime('%Y-%m') }}&run={{ x.id }}">{{ x.day.strftime('%b %-d') }}</a>{% if x.tag and x.tag != 'E' %} <span class="tag tag-{{ x.tag }}">{{ x.tag }}</span>{% endif %}</td>
+              <td>{{ '%.1f' % x.km }}</td><td>{{ x.pace|pace }}</td><td>{{ x.hr|round|int if x.hr else '–' }}</td>
+              <td><b>{{ x.p150|pace if x.p150 else '–' }}</b></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% if mt.count > mt.rows|length %}<p class="card-sub">Latest {{ mt.rows|length }} of {{ mt.count }}.</p>{% endif %}
+      {% else %}
+        <p class="card-sub">No other runs on this route or of a similar distance yet.</p>
+      {% endif %}
+    </div>
+  </aside>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    var t = document.getElementById('splits');
+    if (!t) return;
+    var saved = null;
+    try { saved = localStorage.getItem('splitsView'); } catch (e) {}
+    function show(v) { t.dataset.view = v; try { localStorage.setItem('splitsView', v); } catch (e) {} }
+    document.querySelectorAll('input[name=sv]').forEach(function (r) {
+      if (saved && r.value === saved) { r.checked = true; t.dataset.view = saved; }
+      r.addEventListener('change', function () { show(r.value); });
+    });
+  })();
+</script>
+{% endblock %}

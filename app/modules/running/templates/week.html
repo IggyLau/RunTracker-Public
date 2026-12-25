@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% set page = "week" %}
+{% set wk = w.week %}
+{% block title %}{% if race_week %}Race week{% else %}Week {{ wk.n }}{% endif %}{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+{% set p = progress %}
+{% set pct = (100 * w.km / wk.km) if wk.km else 0 %}
+<section class="wk {{ w.status }}">
+  <header class="wk-nav">
+    {% if prev_n is not none %}<a class="nav-arrow" href="/running/week?n={{ prev_n }}" aria-label="Previous week">‹</a>{% else %}<span class="nav-gap"></span>{% endif %}
+    <div class="wk-title">
+      <h1>{% if race_week %}Race week{% else %}Week {{ wk.n }}{% endif %}</h1>
+      <p class="card-sub">{{ wk.start.strftime('%b %-d') }} – {{ wk.end.strftime('%b %-d') }}{% if w.status == 'current' %} · this week{% endif %}</p>
+    </div>
+    {% if next_n is not none %}<a class="nav-arrow" href="/running/week?n={{ next_n }}" aria-label="Next week">›</a>{% else %}<span class="nav-gap"></span>{% endif %}
+  </header>
+
+  <div class="wk-total">
+    <span class="hero">{{ '%.1f' % w.km }}</span><span class="of"> of {{ wk.km|int }} km</span>
+    <div class="thin-bar" aria-hidden="true"><div style="width: {{ [pct, 100]|min }}%"></div></div>
+    {% if w.status == 'current' %}{% set left = week_left(w) %}
+      <p class="card-sub">{{ '%.0f' % left.km }} km to go{% for s in left.slots %}{{ ' · ' if loop.first }}{{ s.label.split(' · ')[0] }} still to do{% if not loop.last %},{% endif %}{% endfor %}</p>
+    {% endif %}
+  </div>
+
+  <ol class="strip" aria-label="Runs by day">
+  {% for d in wk.days %}
+    <li class="{{ 'today' if d == today }} {{ 'future' if d > today }}">
+      <span class="sd">{{ d.strftime('%a')[0] }}</span>
+      {% for a in by_day.get(d.isoformat(), []) %}{% set role = roles.get(a.id) %}
+        <a class="sr-run t-{{ role.tag if role else 'none' }}" href="/running/calendar?month={{ d.strftime('%Y-%m') }}&run={{ a.id }}"
+           title="{{ d.strftime('%a %b %-d') }}{{ ' · ' ~ role.tag if role and role.tag != 'E' }}">{{ '%.0f' % (a.distance / 1000) }}</a>
+      {% else %}<span class="sr-none">·</span>{% endfor %}
+    </li>
+  {% endfor %}
+  </ol>
+
+  <ul class="sess">
+  {% for slot, r in w.slots %}
+    <li class="{{ r.status }}">
+      <span class="st" aria-label="{{ r.status }}">{% if r.status == 'done' %}✓{% elif r.status == 'partial' %}~{% elif r.status == 'missed' %}✕{% endif %}</span>
+      <div class="sess-body">
+        <p class="sess-title">{{ slot.label }}{% if slot.edited %}<span class="quiet"> · edited</span>{% endif %}{% if r.manual %}<span class="quiet"> · set by you</span>{% endif %}
+          {% if slot.type == 'quality' and edit != slot.id and suggest != slot.id %}<a class="edit-link" href="/running/week?n={{ wk.n }}&suggest={{ slot.id }}#s-{{ slot.id }}">Too easy or hard?</a>{% endif %}
+          {% if slot.type != 'race' and edit != slot.id %}<a class="edit-link{{ ' solo' if slot.type != 'quality' or suggest == slot.id }}" href="/running/week?n={{ wk.n }}&edit={{ slot.id }}">Edit</a>{% endif %}</p>
+
+        {% if edit == slot.id and slot.type != 'race' %}
+          <form class="editor" method="post" action="/running/week/{{ wk.n }}/slots/{{ slot.id }}">
+            {% if err %}<p class="warn" role="alert">{{ err }}</p>{% endif %}
+            <p class="sub">Each block is a count × an amount (km or minutes) × an intensity. The session is the blocks added up, in order.</p>
+            <div class="blocks" id="blocks">
+              {% for b in slot.blocks %}{% include "_block_row.html" %}{% endfor %}
+            </div>
+            <template id="block-tpl">{% set b = none %}{% include "_block_row.html" %}</template>
+            <button class="btn small ghost" type="button" id="add-block">+ Add block</button>
+            <div class="editor-actions">
+              <button class="btn" type="submit" name="action" value="save">Save</button>
+              {% if slot.edited %}<button class="btn ghost" type="submit" name="action" value="reset">Reset to plan</button>{% endif %}
+              <a class="link" href="/running/week?n={{ wk.n }}">Cancel</a>
+            </div>
+          </form>
+        {% else %}
+          <p class="sess-plan">{% if slot.blocks %}{% for b in slot.blocks %}<span class="blk z-{{ b.zone }}">{{ format_block(b) }}</span>{% if not loop.last %} + {% endif %}{% endfor %}
+            {% else %}{{ slot.text if slot.text else (slot.km ~ ' km on ' ~ slot.date) }}{% endif %}</p>
+          {% if suggest == slot.id %}
+          <div class="ideas" id="s-{{ slot.id }}">
+            <p class="card-sub">Same purpose, more or less of it, or cut into different reps. Picking one replaces the session; <b>Reset to plan</b> in Edit brings the original back.</p>
+            {% for o in ideas.options %}
+            <form class="idea" method="post" action="/running/week/{{ wk.n }}/slots/{{ slot.id }}">
+              <p class="idea-label l-{{ o.label|lower }}">{{ o.label }}</p>
+              <p class="idea-text">{% for b in o.blocks %}<span class="blk z-{{ b.zone }}">{{ format_block(b) }}</span>{% if not loop.last %} + {% endif %}{% endfor %}</p>
+              <p class="card-sub">{{ o.why }}{% if o.over %} · <span class="warn-soft">above the usual guide of {{ '%.1f' % o.cap }} km for a {{ wk.km|int }} km week</span>{% endif %}</p>
+              {% for b in o.blocks %}
+                <input type="hidden" name="reps" value="{{ b.reps }}"><input type="hidden" name="amount" value="{{ b.amount }}">
+                <input type="hidden" name="unit" value="{{ b.unit }}"><input type="hidden" name="zone" value="{{ b.zone }}">
+                <input type="hidden" name="rest" value="{{ b.rest }}">
+              {% endfor %}
+              <button class="btn small" type="submit" name="action" value="save">Use this</button>
+            </form>
+            {% endfor %}
+            <a class="link" href="/running/week?n={{ wk.n }}">Keep the plan</a>
+          </div>
+          {% endif %}
+          {% if r.summary %}<p class="sess-result">{{ r.summary }}{% for z in r.zones %}{% for n in z.notes %} · <span class="warn-soft">{{ n }}</span>{% endfor %}{% endfor %}</p>{% endif %}
+        {% endif %}
+      </div>
+    </li>
+  {% endfor %}
+    <li class="easy-row">
+      <span class="st e">{{ w.easy|length }}</span>
+      <div class="sess-body">
+        <p class="sess-title">Easy runs</p>
+        {% if w.easy %}
+          <p class="sess-plan">{% for e in w.easy %}<a class="link-plain" href="/running/calendar?month={{ e.date[:7] }}&run={{ e.id }}">{{ '%.1f' % e.km }} km at {{ e.pace }}</a>{% if e.flags %}<span class="warn-soft"> ({{ e.flags|join(', ') }})</span>{% endif %}{{ ', ' if not loop.last }}{% endfor %}</p>
+        {% else %}<p class="sess-plan">None yet</p>{% endif %}
+      </div>
+    </li>
+  </ul>
+</section>
+
+<p class="quiet-foot">{{ '%.0f' % p.km }} km since the plan started · {{ p.days_to_race }} days to race day</p>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    var box = document.getElementById('blocks'), tpl = document.getElementById('block-tpl'),
+        add = document.getElementById('add-block');
+    if (!box) return;
+    add.addEventListener('click', function () {
+      box.appendChild(tpl.content.cloneNode(true));
+      box.lastElementChild.querySelector('input').focus();
+    });
+    box.addEventListener('click', function (e) {
+      if (e.target.classList.contains('rm')) e.target.closest('.block-row').remove();
+    });
+    if (!box.children.length) add.click();
+  })();
+</script>
+{% endblock %}

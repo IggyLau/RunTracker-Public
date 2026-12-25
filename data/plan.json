@@ -1,0 +1,377 @@
+{
+ "name": "Example half marathon plan (12 weeks)",
+ "start": "2026-11-30",
+ "race_date": "2027-02-21",
+ "paces": {
+  "comment": "Seconds per km, round example numbers. Replace them with your own. M can change by date.",
+  "E": {
+   "fast_limit": 360,
+   "slow_ok": 540
+  },
+  "M": [
+   {
+    "from": "2026-11-30",
+    "target": 330
+   },
+   {
+    "from": "2027-01-18",
+    "target": 325
+   }
+  ],
+  "T": {
+   "target": 300,
+   "tol": 6
+  },
+  "TENK": {
+   "target": 290,
+   "tol": 6
+  },
+  "I": {
+   "target": 275,
+   "tol": 6
+  },
+  "R": {
+   "target": 255,
+   "tol": 8
+  },
+  "M_tol": 8
+ },
+ "easy": {
+  "max_minutes": 60
+ },
+ "weeks": [
+  {
+   "n": 12,
+   "km": 30,
+   "slots": [
+    {
+     "id": "Q1",
+     "label": "Q1 · Long run",
+     "type": "long",
+     "text": "60–70 min easy",
+     "min_minutes": 60,
+     "max_minutes": 70
+    },
+    {
+     "id": "Q2",
+     "label": "Q2 · Threshold",
+     "type": "quality",
+     "text": "2E + 4 × 1 km T, 1 min rest + 2E",
+     "parts": [
+      {
+       "zone": "T",
+       "reps": 4,
+       "km": 1.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 11,
+   "km": 32,
+   "slots": [
+    {
+     "id": "Q1",
+     "label": "Q1 · Long run",
+     "type": "long",
+     "text": "65–75 min easy",
+     "min_minutes": 65,
+     "max_minutes": 75
+    },
+    {
+     "id": "Q2",
+     "label": "Q2 · Steady",
+     "type": "quality",
+     "text": "2E + 6 M + 1E",
+     "parts": [
+      {
+       "zone": "M",
+       "reps": 1,
+       "km": 6.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "km": 35,
+   "slots": [
+    {
+     "id": "Q1",
+     "label": "Q1 · Long run",
+     "type": "long",
+     "text": "70–80 min easy",
+     "min_minutes": 70,
+     "max_minutes": 80
+    },
+    {
+     "id": "Q2",
+     "label": "Q2 · Threshold",
+     "type": "quality",
+     "text": "2E + 5 × 1 km T, 1 min rest + 2E",
+     "parts": [
+      {
+       "zone": "T",
+       "reps": 5,
+       "km": 1.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "km": 28,
+   "slots": [
+    {
+     "id": "Q1",
+     "label": "Q1 · Long run",
+     "type": "long",
+     "text": "55–65 min easy",
+     "min_minutes": 55,
+     "max_minutes": 65
+    },
+    {
+     "id": "Q2",
+     "label": "Q2 · Intervals",
+     "type": "quality",
+     "text": "2E + 8 × 1 min I, 1 min jog + 2E",
+     "parts": [
+      {
+       "zone": "I",
+       "reps": 8,
+       "minutes": 1.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "km": 36,
+   "slots": [
+    {
+     "id": "Q1",
+     "label": "Q1 · Long run",
+     "type": "long",
+     "text": "75–85 min easy",
+     "min_minutes": 75,
+     "max_minutes": 85
+    },
+    {
+     "id": "Q2",
+     "label": "Q2 · Threshold",
+     "type": "quality",
+     "text": "2E + 3 × 2 km T, 2 min rest + 2E",
+     "parts": [
+      {
+       "zone": "T",
+       "reps": 3,
+       "km": 2.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "km": 38,
+   "slots": [
+    {
+     "id": "Q1",
+     "label": "Q1 · Steady",
+     "type": "quality",
+     "text": "5E + 6 M + 2E",
+     "parts": [
+      {
+       "zone": "M",
+       "reps": 1,
+       "km": 6.0
+      }
+     ]
+    },
+    {
+     "id": "Q2",
+     "label": "Q2 · Intervals",
+     "type": "quality",
+     "text": "2E + 5 × 3 min I, 2 min jog + 2E",
+     "parts": [
+      {
+       "zone": "I",
+       "reps": 5,
+       "minutes": 3.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "km": 40,
+   "slots": [
+    {
+     "id": "Q1",
+     "label": "Q1 · Long run",
+     "type": "long",
+     "text": "85–95 min easy",
+     "min_minutes": 85,
+     "max_minutes": 95
+    },
+    {
+     "id": "Q2",
+     "label": "Q2 · Steady",
+     "type": "quality",
+     "text": "2E + 8 M + 1E",
+     "parts": [
+      {
+       "zone": "M",
+       "reps": 1,
+       "km": 8.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "km": 32,
+   "slots": [
+    {
+     "id": "Q1",
+     "label": "Q1 · Long run",
+     "type": "long",
+     "text": "65–75 min easy",
+     "min_minutes": 65,
+     "max_minutes": 75
+    },
+    {
+     "id": "Q2",
+     "label": "Q2 · Threshold",
+     "type": "quality",
+     "text": "2E + 4 × 1 km T, 1 min rest + 2E",
+     "parts": [
+      {
+       "zone": "T",
+       "reps": 4,
+       "km": 1.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "km": 42,
+   "slots": [
+    {
+     "id": "Q1",
+     "label": "Q1 · Long run",
+     "type": "long",
+     "text": "95–105 min easy",
+     "min_minutes": 95,
+     "max_minutes": 105
+    },
+    {
+     "id": "Q2",
+     "label": "Q2 · Threshold",
+     "type": "quality",
+     "text": "2E + 2 × 3 km T, 3 min rest + 2E",
+     "parts": [
+      {
+       "zone": "T",
+       "reps": 2,
+       "km": 3.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "km": 40,
+   "slots": [
+    {
+     "id": "Q1",
+     "label": "Q1 · Steady",
+     "type": "quality",
+     "text": "4E + 10 M + 2E",
+     "parts": [
+      {
+       "zone": "M",
+       "reps": 1,
+       "km": 10.0
+      }
+     ]
+    },
+    {
+     "id": "Q2",
+     "label": "Q2 · Intervals",
+     "type": "quality",
+     "text": "2E + 6 × 3 min I, 2 min jog + 2E",
+     "parts": [
+      {
+       "zone": "I",
+       "reps": 6,
+       "minutes": 3.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "km": 32,
+   "slots": [
+    {
+     "id": "Q1",
+     "label": "Q1 · Long run",
+     "type": "long",
+     "text": "70–80 min easy",
+     "min_minutes": 70,
+     "max_minutes": 80
+    },
+    {
+     "id": "Q2",
+     "label": "Q2 · Threshold",
+     "type": "quality",
+     "text": "2E + 3 × 1 km T, 1 min rest + 3E",
+     "parts": [
+      {
+       "zone": "T",
+       "reps": 3,
+       "km": 1.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 1,
+   "km": 35,
+   "slots": [
+    {
+     "id": "Q2",
+     "label": "Q2 · Steady",
+     "type": "quality",
+     "text": "Tuesday: 2E + 4 M + 1E",
+     "parts": [
+      {
+       "zone": "M",
+       "reps": 1,
+       "km": 4.0
+      }
+     ]
+    },
+    {
+     "id": "RACE",
+     "label": "Half marathon",
+     "type": "race",
+     "km": 21.1,
+     "date": "2027-02-21"
+    }
+   ]
+  }
+ ]
+}

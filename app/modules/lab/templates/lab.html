@@ -1,0 +1,844 @@
+{% extends "base.html" %}
+{% block title %}Lab{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<style>
+  .lab { display:grid; grid-template-columns:270px minmax(0,1fr); gap:14px; align-items:start; }
+  .lab-side { display:flex; flex-direction:column; gap:12px; position:sticky; top:12px; }
+  .panel { background:var(--card); border-radius:16px; padding:14px; display:flex; flex-direction:column; gap:10px; }
+  .panel h2 { margin:0; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--sub); font-weight:700; }
+  .lvl { display:grid; grid-template-columns:repeat(3,1fr); background:var(--card2); border-radius:12px; padding:3px; position:relative; }
+  .lvl button { position:relative; z-index:1; background:none; border:0; color:var(--sub); font:inherit; font-weight:700; font-size:14px; padding:8px 0; cursor:pointer; transition:color .3s; }
+  .lvl button.on { color:#111; }
+  .lvl .pill-bg { position:absolute; top:3px; bottom:3px; left:3px; width:calc((100% - 6px)/3); background:var(--accent); border-radius:9px; transition:transform .45s cubic-bezier(.2,.9,.2,1); }
+  .field { display:flex; flex-direction:column; gap:5px; }
+  .field label, .field .lab-l { font-size:12px; color:var(--sub); font-weight:600; }
+  .field select { font:inherit; font-size:14px; color:var(--ink); background:var(--card2); border:1px solid var(--line); border-radius:10px; padding:9px 10px; appearance:none;
+    background-image:linear-gradient(45deg, transparent 50%, var(--sub) 50%), linear-gradient(135deg, var(--sub) 50%, transparent 50%);
+    background-position:calc(100% - 16px) 55%, calc(100% - 11px) 55%; background-size:5px 5px; background-repeat:no-repeat; }
+  .field select:focus, .lab button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .axes { display:grid; grid-template-columns:1fr 34px; gap:6px; align-items:end; }
+  .swap { height:40px; border-radius:10px; border:1px solid var(--line); background:var(--card2); color:var(--ink); cursor:pointer; font-size:16px; transition:transform .4s; }
+  .swap:hover { transform:rotate(180deg); border-color:var(--accent); }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip-t { border:1.5px solid var(--line); border-radius:999px; padding:5px 12px; background:none; color:var(--ink); font:inherit; font-size:13px; font-weight:600; cursor:pointer; transition:all .2s; }
+  .chip-t.on { border-color:var(--accent); color:var(--accent); background:rgba(252,90,31,.08); }
+  .range2 { position:relative; height:28px; }
+  .range2 input { position:absolute; inset:0; width:100%; pointer-events:none; appearance:none; background:none; margin:0; }
+  .range2 input::-webkit-slider-thumb { pointer-events:auto; appearance:none; width:18px; height:18px; border-radius:50%; background:var(--ink); border:3px solid var(--accent); cursor:grab; }
+  .range2 input::-moz-range-thumb { pointer-events:auto; width:14px; height:14px; border-radius:50%; background:var(--ink); border:3px solid var(--accent); cursor:grab; }
+  .range2 .track { position:absolute; left:0; right:0; top:12px; height:4px; background:var(--card2); border-radius:2px; }
+  .range2 .fill { position:absolute; top:12px; height:4px; background:var(--accent); border-radius:2px; }
+  .rv { font-size:12px; color:var(--ink); font-variant-numeric:tabular-nums; }
+  input[type=range].lag { width:100%; accent-color:var(--accent); }
+  .muted-note { font-size:12px; color:var(--sub); line-height:1.4; margin:0; }
+
+  .linkbtn { background:none; border:0; color:var(--sub); font:inherit; font-size:13px; font-weight:600; padding:8px 0 0; cursor:pointer; }
+  .linkbtn:hover { color:var(--accent); }
+  .ask { display:flex; gap:8px; margin-bottom:8px; }
+  .ask input { flex:1; min-width:0; font:inherit; font-size:15px; color:var(--ink); background:var(--card2); border:1.5px solid var(--line); border-radius:12px; padding:11px 14px; transition:border-color .2s; }
+  .ask input:focus { outline:none; border-color:var(--accent); }
+  .ask button { flex:none; font:inherit; font-size:14px; font-weight:700; color:#111; background:var(--accent); border:0; border-radius:12px; padding:0 18px; cursor:pointer; transition:opacity .2s; }
+  .ask button:disabled { opacity:.55; cursor:wait; }
+  .ask-note { font-size:13px; color:var(--sub); margin:0 0 10px; line-height:1.4; animation:fadein .3s ease both; }
+  .ask-note.err { color:#f87171; }
+  .stage.thinking .readout, .stage.thinking .canvas-wrap { opacity:.45; transition:opacity .25s; }
+  .readout, .canvas-wrap { transition:opacity .25s; }
+  .questions { display:flex; flex-wrap:wrap; gap:8px; overflow-x:auto; padding-bottom:12px; margin-bottom:6px; border-bottom:1px solid var(--line2); scrollbar-width:none; }
+  .questions::-webkit-scrollbar { display:none; }
+  .q { flex:none; max-width:100%; border:1.5px solid var(--line); background:var(--card2); color:var(--ink); border-radius:12px; padding:9px 13px; font:inherit; font-size:13px; font-weight:600; cursor:pointer; text-align:left; transition:border-color .2s, background .2s, transform .2s; }
+  .q:hover { border-color:var(--accent); transform:translateY(-1px); }
+  .q.on { border-color:var(--accent); background:rgba(252,90,31,.1); }
+  .toggle { display:flex; align-items:center; gap:10px; background:none; border:0; color:var(--ink); font:inherit; font-size:14px; font-weight:600; padding:2px 0; cursor:pointer; text-align:left; }
+  .toggle .knob { flex:none; width:36px; height:20px; border-radius:999px; background:var(--card2); border:1px solid var(--line); position:relative; transition:background .25s; }
+  .toggle .knob::after { content:""; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:var(--sub); transition:transform .25s cubic-bezier(.2,.9,.2,1), background .25s; }
+  .toggle[aria-pressed=true] .knob { background:rgba(252,90,31,.25); border-color:var(--accent); }
+  .toggle[aria-pressed=true] .knob::after { transform:translateX(16px); background:var(--accent); }
+  .more summary { cursor:pointer; font-size:13px; color:var(--sub); font-weight:600; list-style:none; }
+  .more summary::before { content:"+ "; }
+  .more[open] summary::before { content:"− "; }
+  .more[open] { display:flex; flex-direction:column; gap:10px; }
+  .ins-head { display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .ins-head h2 { margin:0; font-size:16px; }
+  .ins-head.explore { margin-top:22px; padding-top:16px; border-top:1px solid var(--line2); }
+  .insights { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:10px; }
+  .icard { background:var(--card2); border:1.5px solid transparent; border-radius:14px; padding:13px 14px; text-align:left; color:var(--ink); font:inherit; cursor:pointer;
+    display:flex; flex-direction:column; gap:7px; animation:fadein .5s ease both; transition:border-color .2s, transform .2s; }
+  .icard:hover { border-color:var(--accent); transform:translateY(-2px); }
+  .icard .iq { font-size:14px; font-weight:700; line-height:1.3; }
+  .icard .itext { font-size:13px; line-height:1.45; color:var(--ink); }
+  .icard .imeta { font-size:11px; color:var(--sub); }
+  .ichip { align-self:flex-start; font-size:10px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; padding:2px 8px; border-radius:999px; }
+  .ichip.clear { background:rgba(74,222,128,.15); color:var(--ok); }
+  .ichip.unclear { background:rgba(251,191,36,.13); color:var(--part); }
+  .ichip.too_few { background:var(--card); color:var(--sub); }
+  .forest { width:100%; height:30px; display:block; }
+  .forest .zero { stroke:var(--sub); stroke-width:1; stroke-dasharray:2 3; }
+  .forest .rng { stroke:var(--ink); stroke-width:3; stroke-linecap:round; opacity:.55; }
+  .forest .dot { fill:var(--accent); stroke:var(--card2); stroke-width:2; }
+  .forest text { fill:var(--sub); font-size:9px; }
+  .stage { background:var(--card); border-radius:16px; padding:16px 18px; min-width:0; }
+  .readout { display:flex; align-items:flex-end; gap:18px; flex-wrap:wrap; min-height:74px; }
+  .rho { font-size:46px; font-weight:800; line-height:1; font-variant-numeric:tabular-nums; letter-spacing:-.02em; transition:color .4s; }
+  .rho small { font-size:14px; color:var(--sub); font-weight:600; margin-left:4px; }
+  .sentence { flex:1; min-width:240px; }
+  .sentence p { margin:0; }
+  .sentence .big { font-size:17px; font-weight:700; line-height:1.35; }
+  .sentence .meta { font-size:13px; color:var(--sub); margin-top:4px; }
+  .badge { display:inline-block; font-size:11px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; padding:2px 8px; border-radius:999px; margin-left:6px; vertical-align:2px; }
+  .badge.solid { background:rgba(74,222,128,.15); color:var(--ok); }
+  .badge.maybe { background:rgba(251,191,36,.15); color:var(--part); }
+  .badge.none { background:var(--card2); color:var(--sub); }
+  .view-tabs { display:flex; gap:6px; margin:14px 0 6px; }
+  .canvas-wrap { position:relative; }
+  #plot { width:100%; height:auto; display:block; overflow:visible; }
+  #plot .layer-grid line { stroke:#2d2d2d; }
+  #plot .tick { fill:var(--sub); font-size:11px; font-variant-numeric:tabular-nums; }
+  #plot .axis-label { fill:var(--ink); font-size:12px; font-weight:700; }
+  #plot .pt { transition:transform .75s cubic-bezier(.2,.9,.2,1), opacity .5s, fill .5s, r .3s; stroke:var(--card); stroke-width:1; cursor:pointer; }
+  #plot .pt:hover { stroke:var(--ink); stroke-width:2; }
+  #plot .pt.gone { opacity:0 !important; pointer-events:none; }
+  #plot .fit-band { fill:var(--ink); fill-opacity:.08; }
+  #plot .fit-line { stroke:var(--ink); stroke-width:2; fill:none; stroke-dasharray:6 5; stroke-opacity:.8; }
+  #plot .curve { stroke:var(--accent); stroke-width:2.5; fill:none; stroke-linejoin:round; }
+  #plot .curve-band { fill:var(--accent); fill-opacity:.16; stroke:none; }
+  #plot .best { fill:var(--accent); stroke:var(--card); stroke-width:3; }
+  #plot .best-label { fill:var(--ink); font-size:12px; font-weight:700; }
+  .fadein { animation:fadein .6s ease both; }
+  #plot .fadein { animation:svgfade .6s ease both; }
+  @keyframes svgfade { from { opacity:0; } to { opacity:1; } }
+  @keyframes fadein { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+  .legend-row { display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--sub); align-items:center; margin-top:6px; }
+  .sw { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; vertical-align:-1px; }
+  .seq { display:inline-block; width:90px; height:8px; border-radius:4px; vertical-align:0; margin:0 6px; background:linear-gradient(90deg, #4a2a1c, #fc5a1f, #ffd2b8); }
+
+  #matrix { width:100%; height:auto; display:block; }
+  #matrix .cell { transition:opacity .4s, transform .35s; transform-box:fill-box; transform-origin:center; cursor:pointer; }
+  #matrix .cell:hover { transform:scale(1.12); }
+  #matrix .mlab { fill:var(--sub); font-size:11px; }
+  #matrix .mval { font-size:10px; font-weight:700; pointer-events:none; }
+
+  .timeline { margin-top:12px; }
+  .timeline svg { width:100%; height:54px; display:block; cursor:crosshair; touch-action:none; }
+  .timeline .tl-bar { fill:#3a3a3a; }
+  .timeline .tl-bar.in { fill:#7a7a7a; }
+  .timeline .brush { fill:rgba(252,90,31,.12); stroke:var(--accent); stroke-width:1.5; }
+  .timeline .tl-lab { fill:var(--sub); font-size:10px; }
+
+  .patterns { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:10px; margin-top:14px; }
+  .pcard { background:var(--card2); border-radius:14px; padding:12px 14px; cursor:pointer; border:1.5px solid transparent; transition:transform .25s, border-color .25s; animation:fadein .5s ease both; text-align:left; color:var(--ink); font:inherit; }
+  .pcard:hover { transform:translateY(-2px); border-color:var(--accent); }
+  .pcard .pr { font-size:22px; font-weight:800; font-variant-numeric:tabular-nums; }
+  .pcard .pt2 { font-size:13px; line-height:1.4; margin-top:4px; }
+  .pcard .pm { font-size:11px; color:var(--sub); margin-top:6px; }
+  .section-h { display:flex; justify-content:space-between; align-items:baseline; margin-top:18px; }
+  .section-h h3 { margin:0; font-size:15px; }
+  .empty { padding:40px 0; text-align:center; color:var(--sub); }
+
+  @media (max-width: 900px) {
+    .lab { grid-template-columns:1fr; }
+    .lab-side { position:static; order:2; }
+    .stage { order:1; padding:14px 12px; }
+    .rho { font-size:38px; }
+  }
+</style>
+
+<div class="lab">
+  <aside class="lab-side">
+    <div class="panel">
+      <div class="lvl" role="tablist" aria-label="Level">
+        <span class="pill-bg" id="lvl-bg"></span>
+        <button role="tab" data-level="runs" class="on">Runs</button>
+        <button role="tab" data-level="minutes">Minutes</button>
+        <button role="tab" data-level="days">Days</button>
+      </div>
+      <p class="muted-note" id="lvl-note"></p>
+    </div>
+    <div class="panel">
+      <div class="axes">
+        <div class="field"><label for="y">Does this</label><select id="y"></select></div>
+        <span></span>
+        <div class="field"><label for="x">change with this?</label><select id="x"></select></div>
+        <button class="swap" id="swap" title="Swap" aria-label="Swap the two">⇅</button>
+      </div>
+      <p class="muted-note" id="desc"></p>
+      <div class="field" id="lagbox"><label for="lag" id="laglab">Body data from</label>
+        <input class="lag" type="range" id="lag" min="-3" max="3" step="1" value="0">
+        <span class="rv" id="lagv"></span></div>
+    </div>
+    <div class="panel">
+      <div class="chips" id="kind">
+        <button class="chip-t on" data-k="all">All runs</button><button class="chip-t" data-k="E">Easy</button><button class="chip-t" data-k="Q">Hard</button>
+      </div>
+      <button class="toggle" id="trim" type="button" aria-pressed="true"><span class="knob"></span><span>Leave out outliers <span class="rv" id="trimv"></span></span></button>
+      <details class="more">
+        <summary>More options</summary>
+        <div class="field"><label for="h">Only where this is in a range</label><select id="h"></select>
+          <div class="range2" id="hr2" hidden><div class="track"></div><div class="fill" id="hfill"></div>
+            <input type="range" id="hlo" aria-label="From"><input type="range" id="hhi" aria-label="To"></div>
+          <span class="rv" id="hrv"></span></div>
+        <div class="field"><label for="c">Colour dots by</label><select id="c"></select></div>
+      </details>
+    </div>
+  </aside>
+
+  <section class="stage">
+    <div class="ins-head"><h2>What your data says so far</h2><span class="muted-note">Each answer holds the other obvious causes steady. Tap one to see it.</span></div>
+    <div class="insights" id="insights"></div>
+    <button class="linkbtn" id="cards-more" type="button" hidden></button>
+    <div class="ins-head explore"><h2>Explore</h2></div>
+    {% if ask_enabled %}
+    <form class="ask" id="ask" autocomplete="off">
+      <input id="askq" type="text" maxlength="300" placeholder="Ask about your data…" aria-label="Ask a question about your data">
+      <button type="submit" id="askb">Ask</button>
+    </form>
+    <p class="ask-note" id="asknote" aria-live="polite" hidden></p>
+    {% endif %}
+    <div class="questions" id="questions" aria-label="Example questions"></div>
+    <div class="readout" id="readout">
+      <div class="rho" id="rho">–</div>
+      <div class="sentence"><p class="big" id="sent">Loading your data…</p><p class="meta" id="meta"></p></div>
+    </div>
+    <div class="view-tabs chips" id="views">
+      <button class="chip-t on" data-v="scatter">Scatter</button>
+      <button class="chip-t" data-v="curve">Curve</button>
+      <button class="chip-t" data-v="matrix">Map of everything</button>
+    </div>
+    <div class="canvas-wrap">
+      <svg id="plot" viewBox="0 0 760 420" role="img" aria-label="Scatter plot"></svg>
+      <svg id="matrix" viewBox="0 0 760 520" role="img" aria-label="Correlation map" style="display:none"></svg>
+    </div>
+    <div class="legend-row" id="legend"></div>
+    <div class="timeline"><svg id="tl" viewBox="0 0 760 54" aria-label="Date range: drag to pick"></svg></div>
+    <div class="section-h"><h3>Patterns worth a look</h3><span class="muted-note" id="pnote"></span></div>
+    <div class="patterns" id="patterns"></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  'use strict';
+  var D = null, S = { level: 'runs', x: 'cad', y: 'hr', c: 'kind', kind: 'all', h: 'pace', hlo: null, hhi: null,
+                      lag: 0, view: 'scatter', from: null, to: null, trim: true, q: null };
+  var W = 760, H = 420, M = { t: 14, r: 18, b: 46, l: 58 };
+  var $ = function (id) { return document.getElementById(id); };
+  var NS = 'http://www.w3.org/2000/svg';
+  var PACE = { pace: 1, p150: 1 };  // shown as m:ss and drawn faster = up/right
+
+  // ---------------------------------------------------------------- state in the address bar
+  function readHash() {
+    try { var o = JSON.parse(decodeURIComponent(location.hash.slice(1)) || '{}'); for (var k in o) if (k in S) S[k] = o[k]; } catch (e) {}
+  }
+  function writeHash() { history.replaceState(null, '', '#' + encodeURIComponent(JSON.stringify(S))); }
+
+  // ---------------------------------------------------------------- formatting
+  function fmtPace(s) { s = Math.round(s); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+  function fmt(key, v) {
+    if (v == null || isNaN(v)) return '–';
+    if (PACE[key]) return fmtPace(v);
+    var m = meta(key); var u = m ? m.unit : '';
+    if (u === '0/1') return Math.round(v * 100) + '%';  // yes/no: 0% = no, 100% = yes; a curve shows the chance
+    if (key === 'hour') { var h = Math.floor(v), mm = Math.round((v - h) * 60); return h + ':' + ('0' + mm).slice(-2); }
+    if (/min$/.test(key) && v >= 90 && u === 'min') return Math.floor(v / 60) + 'h ' + ('0' + Math.round(v % 60)).slice(-2);
+    var d = Math.abs(v) < 3 ? 2 : (Math.abs(v) < 30 ? 1 : 0);
+    return v.toFixed(d);
+  }
+  function unitOf(key) { var m = meta(key); return m ? (PACE[key] ? '/km' : (m.unit === '0/1' ? '' : m.unit)) : ''; }
+
+  // ---------------------------------------------------------------- metrics per level
+  function metricList() {
+    if (!D) return [];
+    var tag = function (m, g) { return Object.assign({}, m, { g: m.g || g, body: /^Body/.test(m.g || '') ? 1 : 0 }); };
+    if (S.level === 'runs') return D.meta.runs.map(function (m) { return tag(m, 'Run'); })
+      .concat(D.meta.bydate.map(function (m) { return tag(m, 'Body'); }));
+    if (S.level === 'minutes') return D.meta.minutes.map(function (m) { return tag(m, 'Each minute'); });
+    return D.meta.days.map(function (m) { return tag(m, 'Training'); });
+  }
+  var _hk = null;
+  function healthKeys() { if (!_hk) { _hk = {}; D.meta.bydate.forEach(function (m) { _hk[m.key] = 1; }); } return _hk; }
+  function meta(key) { return metricList().filter(function (m) { return m.key === key; })[0]; }
+
+  // Rows for the current level, with body data joined by date and shifted by the lag.
+  function addDays(iso, n) { var d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  var dayMap = null;
+  function rows() {
+    if (S.level === 'minutes') return D.minutes;
+    if (S.level === 'days') return D.days;
+    if (!dayMap) { dayMap = {}; D.days.forEach(function (d) { dayMap[d.date] = d; }); }
+    return D.runs.map(function (r) {
+      var h = dayMap[addDays(r.date, -S.lag)] || {}, o = Object.assign({}, r);
+      D.meta.bydate.forEach(function (m) { o[m.key] = h[m.key] == null ? null : h[m.key]; });
+      return o;
+    });
+  }
+  // Days level: Y is read N days after X (the lag), so "load today vs HRV 2 days later" works.
+  function valueY(r, i, all) {
+    if (S.level !== 'days' || !S.lag) return r[S.y];
+    var t = dayMap2()[addDays(r.date, S.lag)]; return t ? t[S.y] : null;
+  }
+  var _dm2 = null; function dayMap2() { if (!_dm2) { _dm2 = {}; D.days.forEach(function (d) { _dm2[d.date] = d; }); } return _dm2; }
+
+  function filtered() {
+    var all = rows();
+    S._trimmed = 0;
+    var pts0 = all.filter(function (r) {
+      if (S.kind !== 'all' && r.kind && r.kind !== S.kind) return false;
+      if (S.from && r.date < S.from) return false;
+      if (S.to && r.date > S.to) return false;
+      if (S.h && S.h !== 'none' && S.hlo != null && (r[S.h] == null || r[S.h] < S.hlo || r[S.h] > S.hhi)) return false;
+      return true;
+    }).map(function (r, i, a) { return { r: r, x: r[S.x], y: valueY(r, i, a) }; })
+      .filter(function (p) { return p.x != null && p.y != null && !isNaN(p.x) && !isNaN(p.y); });
+    var kept = trimPairs(pts0, null, function (p) { return p.y; });
+    S._trimmed = pts0.length - kept.length;
+    return kept;
+  }
+  // Tukey's fences: a result is an outlier if Y sits more than 1.5 x the middle-half
+  // spread (IQR) beyond the middle half. Only Y is trimmed: X is the thing you vary,
+  // and its far ends (an evening run, a 3-hour long run) are the interesting cases.
+  // Skipped for tiny samples and for metrics with no spread (e.g. yes/no values).
+  function fences(v) {
+    if (v.length < 12) return [-Infinity, Infinity];
+    var q1 = quantile(v, .25), q3 = quantile(v, .75), k = 1.5 * (q3 - q1);
+    return k > 0 ? [q1 - k, q3 + k] : [-Infinity, Infinity];
+  }
+  function trimPairs(list, fx, fy) {
+    if (!S.trim) return list;
+    var by = fences(list.map(fy));
+    return list.filter(function (p) { var y = fy(p); return y >= by[0] && y <= by[1]; });
+  }
+
+  // ---------------------------------------------------------------- statistics
+  function ranks(a) {
+    var idx = a.map(function (v, i) { return [v, i]; }).sort(function (p, q) { return p[0] - q[0]; }), r = new Array(a.length);
+    for (var i = 0; i < idx.length;) { var j = i; while (j + 1 < idx.length && idx[j + 1][0] === idx[i][0]) j++;
+      for (var k = i; k <= j; k++) r[idx[k][1]] = (i + j) / 2 + 1; i = j + 1; }
+    return r;
+  }
+  function pearson(x, y) {
+    var n = x.length; if (n < 3) return NaN;
+    var mx = 0, my = 0; for (var i = 0; i < n; i++) { mx += x[i]; my += y[i]; } mx /= n; my /= n;
+    var sxy = 0, sxx = 0, syy = 0; for (i = 0; i < n; i++) { var a = x[i] - mx, b = y[i] - my; sxy += a * b; sxx += a * a; syy += b * b; }
+    return sxx && syy ? sxy / Math.sqrt(sxx * syy) : NaN;
+  }
+  function spearman(x, y) { return pearson(ranks(x), ranks(y)); }
+  function phi(z) { var t = 1 / (1 + .2316419 * Math.abs(z)), d = .3989423 * Math.exp(-z * z / 2);
+    var p = d * t * (.3193815 + t * (-.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p; }
+  // Fisher z: p-value and 95% interval for r. nEff is the number of independent samples.
+  function rStats(r, nEff) {
+    if (!(nEff > 3) || isNaN(r)) return { p: 1, lo: NaN, hi: NaN };
+    var z = Math.atanh(Math.max(-.999999, Math.min(.999999, r))), se = 1 / Math.sqrt(nEff - 3);
+    return { p: 2 * (1 - phi(Math.abs(z) / se)), lo: Math.tanh(z - 1.96 * se), hi: Math.tanh(z + 1.96 * se) };
+  }
+  function nEffOf(pts) {  // minutes from the same run aren't independent: count runs instead
+    if (S.level !== 'minutes') return pts.length;
+    var s = {}; pts.forEach(function (p) { s[p.r.run] = 1; }); return Object.keys(s).length;
+  }
+  function ols(x, y) {
+    var n = x.length, mx = 0, my = 0; for (var i = 0; i < n; i++) { mx += x[i]; my += y[i]; } mx /= n; my /= n;
+    var sxx = 0, sxy = 0; for (i = 0; i < n; i++) { sxx += (x[i] - mx) * (x[i] - mx); sxy += (x[i] - mx) * (y[i] - my); }
+    var b = sxx ? sxy / sxx : 0, a = my - b * mx, rss = 0; for (i = 0; i < n; i++) { var e = y[i] - a - b * x[i]; rss += e * e; }
+    return { a: a, b: b, s: Math.sqrt(rss / Math.max(1, n - 2)), mx: mx, sxx: sxx, n: n };
+  }
+  function bh(ps) {  // Benjamini-Hochberg q-values: controls false discoveries across many pairs
+    var o = ps.map(function (p, i) { return [p, i]; }).sort(function (a, b) { return a[0] - b[0]; }), q = new Array(ps.length), m = ps.length, min = 1;
+    for (var k = m - 1; k >= 0; k--) { min = Math.min(min, o[k][0] * m / (k + 1)); q[o[k][1]] = min; }
+    return q;
+  }
+  function quantile(a, q) { var s = a.slice().sort(function (p, r) { return p - r; }), i = (s.length - 1) * q, lo = Math.floor(i);
+    return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (i - lo); }
+  function strength(r) { var a = Math.abs(r); return a < .1 ? 'no' : a < .3 ? 'a weak' : a < .5 ? 'a moderate' : 'a strong'; }
+
+  // ---------------------------------------------------------------- scales
+  function extent(a) { var lo = Infinity, hi = -Infinity; a.forEach(function (v) { if (v < lo) lo = v; if (v > hi) hi = v; });
+    if (lo === hi) { lo -= 1; hi += 1; } var pad = (hi - lo) * .06; return [lo - pad, hi + pad]; }
+  function niceTicks(lo, hi, n) {
+    var step = Math.pow(10, Math.floor(Math.log10((hi - lo) / n))), err = (hi - lo) / n / step;
+    step *= err >= 7.5 ? 10 : err >= 3.5 ? 5 : err >= 1.5 ? 2 : 1;
+    var out = []; for (var v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10)); return out;
+  }
+  function scale(dom, rng, flip) { return function (v) { var t = (v - dom[0]) / (dom[1] - dom[0]); return flip ? rng[1] - t * (rng[1] - rng[0]) : rng[0] + t * (rng[1] - rng[0]); }; }
+
+  // ---------------------------------------------------------------- colour
+  var KIND = { E: '#3b82f6', Q: '#fc5a1f' };
+  function seqColour(t) {  // one hue, dark -> light (sequential)
+    var a = [74, 42, 28], b = [252, 90, 31], c = [255, 210, 184], u = t < .5 ? t * 2 : (t - .5) * 2, p = t < .5 ? a : b, q = t < .5 ? b : c;
+    return 'rgb(' + p.map(function (v, i) { return Math.round(v + (q[i] - v) * u); }).join(',') + ')';
+  }
+
+  // ---------------------------------------------------------------- the scatter
+  var plot = $('plot'), layers = {}, dots = {};
+  function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+  function initPlot() {
+    plot.innerHTML = '';
+    ['grid', 'band', 'pts', 'fit', 'curve', 'axes'].forEach(function (k) { layers[k] = el('g', { 'class': 'layer-' + k }, plot); });
+    dots = {};
+  }
+  function keyOf(r) { return S.level === 'minutes' ? r.run + ':' + r.t : (r.id || r.date); }
+
+  function draw() {
+    var pts = filtered();
+    var xs = pts.map(function (p) { return p.x; }), ys = pts.map(function (p) { return p.y; });
+    var n = pts.length, nEff = nEffOf(pts), r = spearman(xs, ys), st = rStats(r, nEff);
+    readout(r, st, n, nEff, pts);
+    var dy = meta(S.y) || {}, dx = meta(S.x) || {};
+    $('desc').innerHTML = '<b>' + esc(dy.label || '') + ':</b> ' + esc(dy.desc || '') + '<br><b>' + esc(dx.label || '') + ':</b> ' + esc(dx.desc || '');
+    $('trimv').textContent = S.trim && S._trimmed ? '· ' + S._trimmed + ' left out' : '';
+    if (S.view === 'matrix') { drawMatrix(); legend(); timeline(); return; }
+    show(true);
+    if (n < 3) { layers.pts.querySelectorAll('.pt').forEach(function (c) { c.classList.add('gone'); }); layers.fit.innerHTML = layers.band.innerHTML = layers.curve.innerHTML = '';
+      axes([0, 1], [0, 1]); timeline(); legend(); return; }
+    var dx = extent(xs), dy = extent(ys);
+    var sx = scale(dx, [M.l, W - M.r], PACE[S.x]), sy = scale(dy, [M.t, H - M.b], !PACE[S.y]);
+    axes(dx, dy, sx, sy);
+
+    // colour
+    var cvals = null, cdom = null;
+    if (S.c !== 'kind' && S.c !== 'none') { cvals = pts.map(function (p) { return p.r[S.c]; }).filter(function (v) { return v != null; }); cdom = cvals.length ? [quantile(cvals, .02), quantile(cvals, .98)] : null; }
+    var big = n > 600, rad = big ? 2.6 : (n > 150 ? 4 : 6);
+    var seen = {};
+    pts.forEach(function (p, i) {
+      var k = keyOf(p.r), c = dots[k];
+      if (!c) { c = el('circle', { 'class': 'pt gone', r: rad, cx: 0, cy: 0 }, layers.pts); c.style.transform = 'translate(' + sx(p.x) + 'px,' + (H - M.b) + 'px)'; dots[k] = c;
+        c.getBoundingClientRect(); }
+      seen[k] = 1;
+      c.setAttribute('r', rad);
+      c.classList.remove('gone');
+      c.style.opacity = big ? .55 : .85;
+      c.style.transitionDelay = big ? '0ms' : (Math.min(i, 120) * 3) + 'ms';
+      c.style.transform = 'translate(' + sx(p.x).toFixed(1) + 'px,' + sy(p.y).toFixed(1) + 'px)';
+      var fill = '#fc5a1f';
+      if (S.c === 'kind') fill = KIND[p.r.kind] || '#8a8a8a';
+      else if (S.c === 'none') fill = '#fc5a1f';
+      else { var v = p.r[S.c]; fill = v == null || !cdom ? '#555' : seqColour(Math.max(0, Math.min(1, (v - cdom[0]) / ((cdom[1] - cdom[0]) || 1)))); }
+      c.style.fill = fill;
+      c.setAttribute('data-tip', tipFor(p));
+      c.dataset.href = hrefFor(p.r);
+    });
+    Object.keys(dots).forEach(function (k) { if (!seen[k]) dots[k].classList.add('gone'); });
+
+    // trend line with 95% band (scatter view), or binned median curve (curve view)
+    layers.fit.innerHTML = layers.band.innerHTML = layers.curve.innerHTML = '';
+    if (S.view === 'scatter') {
+      var f = ols(xs, ys), path = '', band = [], lo = [], hi = [];
+      for (var j = 0; j <= 40; j++) {
+        var xv = dx[0] + (dx[1] - dx[0]) * j / 40, yv = f.a + f.b * xv, se = f.s * Math.sqrt(1 / f.n + (xv - f.mx) * (xv - f.mx) / (f.sxx || 1));
+        path += (j ? 'L' : 'M') + sx(xv).toFixed(1) + ',' + sy(yv).toFixed(1);
+        hi.push(sx(xv).toFixed(1) + ',' + sy(yv + 1.96 * se).toFixed(1)); lo.unshift(sx(xv).toFixed(1) + ',' + sy(yv - 1.96 * se).toFixed(1));
+      }
+      el('path', { 'class': 'fit-band fadein', d: 'M' + hi.join('L') + 'L' + lo.join('L') + 'Z' }, layers.band);
+      el('path', { 'class': 'fit-line fadein', d: path }, layers.fit);
+    } else { drawCurve(pts, sx, sy); }
+    legend(); timeline();
+  }
+
+  // yes/no metrics in a sentence: "a lower chance of a run that day"
+  var YESNO = { ran_day: 'a run that day', hard_day: 'a hard run that day' };
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function yesNo() { return (meta(S.y) || {}).unit === '0/1'; }
+  function curveNote() { return yesNo() ? 'Curve: chance of a 1 in each slice, with 95% range' : 'Curve: median and middle half of each slice'; }
+  function drawCurve(pts, sx, sy) {
+    var sorted = pts.slice().sort(function (a, b) { return a.x - b.x; }), bins = Math.max(4, Math.min(10, Math.floor(sorted.length / 12))), out = [];
+    for (var b = 0; b < bins; b++) {
+      var part = sorted.slice(Math.floor(b * sorted.length / bins), Math.floor((b + 1) * sorted.length / bins)); if (part.length < 3) continue;
+      var y = part.map(function (p) { return p.y; }), x = part.map(function (p) { return p.x; });
+      if (yesNo()) {  // a yes/no outcome: the share of 1s is the chance, with a 95% range
+        var pr = y.reduce(function (s, v) { return s + v; }, 0) / y.length, e = 1.96 * Math.sqrt(pr * (1 - pr) / y.length);
+        out.push({ x: quantile(x, .5), y: pr, lo: Math.max(0, pr - e), hi: Math.min(1, pr + e), n: part.length, x0: x[0], x1: x[x.length - 1] });
+      } else
+      out.push({ x: quantile(x, .5), y: quantile(y, .5), lo: quantile(y, .25), hi: quantile(y, .75), n: part.length, x0: x[0], x1: x[x.length - 1] });
+    }
+    if (out.length < 2) return;
+    el('path', { 'class': 'curve-band fadein', d: 'M' + out.map(function (o) { return sx(o.x) + ',' + sy(o.hi); }).join('L') + 'L' + out.slice().reverse().map(function (o) { return sx(o.x) + ',' + sy(o.lo); }).join('L') + 'Z' }, layers.curve);
+    el('path', { 'class': 'curve fadein', d: 'M' + out.map(function (o) { return sx(o.x) + ',' + sy(o.y); }).join('L') }, layers.curve);
+    // the best bin: lowest Y when lower is better (or when Y is heart rate), highest when higher is better
+    var my = meta(S.y), better = my ? my.better : 0; if (S.y === 'hr') better = -1;
+    if (!better) return;
+    var best = out.reduce(function (a, o) { return (better < 0 ? o.y < a.y : o.y > a.y) ? o : a; });
+    var c = el('circle', { 'class': 'best fadein', cx: sx(best.x), cy: sy(best.y), r: 7, tabindex: 0 }, layers.curve);
+    c.setAttribute('data-tip', 'Best: ' + fmt(S.x, best.x0) + '–' + fmt(S.x, best.x1) + ' ' + unitOf(S.x) + ' → median ' + fmt(S.y, best.y) + ' ' + unitOf(S.y) + ' (n ' + best.n + ')');
+    var t = el('text', { 'class': 'best-label fadein', x: sx(best.x) + 10, y: sy(best.y) - 12 }, layers.curve);
+    t.textContent = (better < 0 ? 'Lowest ' : 'Highest ') + (meta(S.y) || {}).label.toLowerCase() + ' at ' + fmt(S.x, best.x0) + '–' + fmt(S.x, best.x1) + ' ' + unitOf(S.x);
+    if (sx(best.x) > W * .6) { t.setAttribute('text-anchor', 'end'); t.setAttribute('x', sx(best.x) - 10); }
+  }
+
+  function axes(dx, dy, sx, sy) {
+    layers.grid.innerHTML = layers.axes.innerHTML = '';
+    if (!sx) return;
+    niceTicks(dx[0], dx[1], 6).forEach(function (v) {
+      el('line', { x1: sx(v), x2: sx(v), y1: M.t, y2: H - M.b }, layers.grid);
+      var t = el('text', { 'class': 'tick', x: sx(v), y: H - M.b + 16, 'text-anchor': 'middle' }, layers.axes); t.textContent = fmt(S.x, v);
+    });
+    niceTicks(dy[0], dy[1], 5).forEach(function (v) {
+      el('line', { x1: M.l, x2: W - M.r, y1: sy(v), y2: sy(v) }, layers.grid);
+      var t = el('text', { 'class': 'tick', x: M.l - 8, y: sy(v) + 4, 'text-anchor': 'end' }, layers.axes); t.textContent = fmt(S.y, v);
+    });
+    var mx = meta(S.x) || {}, my = meta(S.y) || {};
+    var xl = el('text', { 'class': 'axis-label', x: (M.l + W - M.r) / 2, y: H - 6, 'text-anchor': 'middle' }, layers.axes);
+    xl.textContent = mx.label + (unitOf(S.x) ? ' (' + unitOf(S.x) + ')' : '') + (PACE[S.x] ? ' · faster →' : '');
+    var yl = el('text', { 'class': 'axis-label', x: 14, y: (M.t + H - M.b) / 2, 'text-anchor': 'middle', transform: 'rotate(-90 14 ' + (M.t + H - M.b) / 2 + ')' }, layers.axes);
+    yl.textContent = my.label + (unitOf(S.y) ? ' (' + unitOf(S.y) + ')' : '') + (PACE[S.y] ? ' · faster ↑' : '');
+  }
+
+  // Where a dot leads: the run's page on the calendar, or that day's month for daily data.
+  function hrefFor(r) {
+    var id = S.level === 'minutes' ? r.run : (S.level === 'runs' ? r.id : null), m = String(r.date).slice(0, 7);
+    return '/running/calendar?month=' + encodeURIComponent(m) + (id ? '&run=' + encodeURIComponent(id) : '');
+  }
+  // Mouse: click opens the run. Touch: first tap shows the tooltip, a second tap on the same dot opens it.
+  var lastPtr = 'mouse', lastTap = null;
+  plot.addEventListener('pointerdown', function (e) { lastPtr = e.pointerType; });
+  plot.addEventListener('click', function (e) {
+    var c = e.target.closest('circle.pt'); if (!c || !c.dataset.href || c.classList.contains('gone')) return;
+    if (lastPtr === 'mouse' || lastTap === c) location.href = c.dataset.href; else lastTap = c;
+  });
+  function tipFor(p) {
+    var r = p.r, head = S.level === 'minutes' ? r.date + ' · minute ' + r.t : (S.level === 'runs' ? r.date + (r.tag && r.tag !== 'E' ? ' · ' + r.tag : '') : r.date);
+    return head + ' — ' + (meta(S.x) || {}).label + ' ' + fmt(S.x, p.x) + ' ' + unitOf(S.x) + ', ' + (meta(S.y) || {}).label + ' ' + fmt(S.y, p.y) + ' ' + unitOf(S.y);
+  }
+
+  // ---------------------------------------------------------------- readout
+  var shown = 0;
+  function tween(to) {
+    var from = shown, t0 = performance.now();
+    function step(t) { var u = Math.min(1, (t - t0) / 600), e = 1 - Math.pow(1 - u, 3), v = from + (to - from) * e;
+      $('rho').firstChild.nodeValue = isNaN(to) ? '–' : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2); if (u < 1) requestAnimationFrame(step); else shown = isNaN(to) ? 0 : to; }
+    requestAnimationFrame(step);
+    // animation frames pause in background tabs: make sure the final number lands anyway
+    clearTimeout(tween._t);
+    tween._t = setTimeout(function () { $('rho').firstChild.nodeValue = isNaN(to) ? '–' : (to >= 0 ? '+' : '−') + Math.abs(to).toFixed(2); shown = isNaN(to) ? 0 : to; }, 700);
+  }
+  function readout(r, st, n, nEff, pts) {
+    var mx = meta(S.x) || {}, my = meta(S.y) || {};
+    if (!$('rho').firstChild || $('rho').firstChild.nodeType !== 3) $('rho').innerHTML = '–<small>ρ</small>';
+    tween(r);
+    $('rho').style.color = isNaN(r) || st.p > .05 ? 'var(--sub)' : (r > 0 ? '#fc5a1f' : '#3b82f6');
+    if (n < 3) { $('sent').textContent = 'Not enough data with these settings.'; $('meta').textContent = noDataHint(); return; }
+    // "higher X goes with higher/lower Y", in plain words (pace: higher number = slower)
+    var dirX = PACE[S.x] ? 'Faster ' + mx.label.toLowerCase() : 'Higher ' + mx.label.toLowerCase();
+    if (mx.unit === '0/1') dirX = cap(YESNO[S.x] || mx.label.toLowerCase());
+    var up = PACE[S.y] ? (r < 0 ? 'faster' : 'slower') : (r > 0 ? 'higher' : 'lower');
+    if (PACE[S.x]) up = PACE[S.y] ? (r > 0 ? 'faster' : 'slower') : (r < 0 ? 'higher' : 'lower');
+    var yWords = my.unit === '0/1' ? 'chance of ' + (YESNO[S.y] || my.label.toLowerCase()) : my.label.toLowerCase();
+    var words = Math.abs(r) < .1 ? 'No clear link between ' + mx.label.toLowerCase() + ' and ' + my.label.toLowerCase() + '.'
+      : dirX + ' goes with ' + (my.unit === '0/1' ? 'a ' : '') + up + ' ' + yWords + ' — ' + strength(r) + ' link.';
+    var badge = st.p < .01 ? '<span class="badge solid">solid</span>' : st.p < .05 ? '<span class="badge maybe">probably real</span>' : '<span class="badge none">could be chance</span>';
+    $('sent').innerHTML = esc(words) + badge;
+    $('meta').textContent = 'Spearman ρ ' + r.toFixed(2) + ' (95% range ' + st.lo.toFixed(2) + ' to ' + st.hi.toFixed(2) + ') · ' +
+      n + (S.level === 'minutes' ? ' minutes from ' + nEff + ' runs' : (S.level === 'runs' ? ' runs' : ' days')) +
+      (S.level === 'minutes' ? ' · p counts runs, not minutes' : '') + ' · a link isn\'t proof of cause';
+  }
+  function noDataHint() {
+    var m = (meta(S.x) || {}).body || (meta(S.y) || {}).body;
+    return m && !D.has_health ? 'Body metrics need Fitbit data: connect it on the Health tab.' : 'Try widening the conditions or the date range.';
+  }
+  function show(plotOn) { $('plot').style.display = plotOn ? '' : 'none'; $('matrix').style.display = plotOn ? 'none' : ''; }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  // ---------------------------------------------------------------- correlation map
+  function pairsFor(keys, data) {
+    var out = [];
+    for (var i = 0; i < keys.length; i++) for (var j = i + 1; j < keys.length; j++) {
+      var a = [], b = [], runs = {};
+      // no trimming here: Spearman uses ranks, so an extreme value only counts as the top rank
+      var both = data.filter(function (r) { return r[keys[i]] != null && r[keys[j]] != null; });
+      both.forEach(function (r) { a.push(r[keys[i]]); b.push(r[keys[j]]); if (r.run) runs[r.run] = 1; });
+      var n = a.length, nEff = S.level === 'minutes' ? Object.keys(runs).length : n;
+      var r = n >= 8 ? spearman(a, b) : NaN, st = rStats(r, nEff);
+      out.push({ x: keys[i], y: keys[j], r: r, p: st.p, n: n, nEff: nEff });
+    }
+    var q = bh(out.map(function (o) { return isNaN(o.r) ? 1 : o.p; })); out.forEach(function (o, i) { o.q = q[i]; });
+    return out;
+  }
+  function currentData() {
+    var all = rows();
+    return all.filter(function (r) { return (S.kind === 'all' || !r.kind || r.kind === S.kind) && (!S.from || r.date >= S.from) && (!S.to || r.date <= S.to); });
+  }
+  function divColour(r) {  // diverging: blue (negative) - grey - orange (positive)
+    if (isNaN(r)) return '#222';
+    var t = Math.min(1, Math.abs(r) / .7), g = [58, 58, 58], c = r < 0 ? [59, 130, 246] : [252, 90, 31];
+    return 'rgb(' + g.map(function (v, i) { return Math.round(v + (c[i] - v) * t); }).join(',') + ')';
+  }
+  function drawMatrix() {
+    var svg = $('matrix'); show(false); svg.innerHTML = '';
+    var keys = metricList().filter(function (m) { return m.unit !== '0/1'; }).map(function (m) { return m.key; });
+    var data = currentData(), pairs = pairsFor(keys, data), map = {};
+    pairs.forEach(function (p) { map[p.x + '|' + p.y] = map[p.y + '|' + p.x] = p; });
+    var L = 150, T = 10, size = Math.min(40, (760 - L - 10) / keys.length), Wd = 760;
+    svg.setAttribute('viewBox', '0 0 ' + Wd + ' ' + (T + size * keys.length + 120));
+    keys.forEach(function (k, i) {
+      var t = el('text', { 'class': 'mlab', x: L - 8, y: T + size * i + size / 2 + 4, 'text-anchor': 'end' }, svg); t.textContent = (meta(k) || {}).label;
+      var b = el('text', { 'class': 'mlab', transform: 'translate(' + (L + size * i + size / 2 + 4) + ',' + (T + size * keys.length + 8) + ') rotate(60)' }, svg); b.textContent = (meta(k) || {}).label;
+      keys.forEach(function (k2, j) {
+        if (j >= i) return;
+        var p = map[k + '|' + k2], g = el('g', {}, svg);
+        var rect = el('rect', { 'class': 'cell', x: L + size * j + 1, y: T + size * i + 1, width: size - 2, height: size - 2, rx: 4, fill: divColour(p ? p.r : NaN), tabindex: 0 }, g);
+        rect.style.opacity = 0; rect.style.transitionDelay = ((i + j) * 18) + 'ms';
+        requestAnimationFrame(function () { rect.style.opacity = p && p.q < .1 ? 1 : .35; });
+        if (p && !isNaN(p.r)) {
+          rect.setAttribute('data-tip', (meta(k2) || {}).label + ' × ' + (meta(k) || {}).label + ': ρ ' + p.r.toFixed(2) + ', n ' + p.n + (p.q < .1 ? ' · stands out after checking for chance' : ' · could be chance'));
+          if (size >= 26) { var v = el('text', { 'class': 'mval', x: L + size * j + size / 2, y: T + size * i + size / 2 + 4, 'text-anchor': 'middle', fill: Math.abs(p.r) > .45 ? '#111' : '#ddd' }, g); v.textContent = p.r.toFixed(1).replace('0.', '.').replace('-.', '−.'); }
+          rect.addEventListener('click', function () { S.x = k2; S.y = k; setView('scatter'); syncControls(); draw(); writeHash(); });
+        }
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------- patterns
+  function patterns() {
+    var keys = metricList().filter(function (m) { return m.unit !== '0/1'; }).map(function (m) { return m.key; });
+    // pairs that are linked by definition (pace = stride x cadence, distance = pace x time)
+    var skip = { 'pace|p150': 1, 'p150|pace': 1, 'km|minutes': 1, 'minutes|km': 1, 'sleep_min|light_min': 1, 'pace|stride': 1, 'stride|pace': 1 };
+    var ps = pairsFor(keys, currentData()).filter(function (p) { return !isNaN(p.r) && p.q < .1 && Math.abs(p.r) >= .2 && !skip[p.x + '|' + p.y]; })
+      .sort(function (a, b) { return Math.abs(b.r) - Math.abs(a.r); });
+    // favour pairs that involve the body when there is body data
+    var box = $('patterns'); box.innerHTML = '';
+    $('pnote').textContent = ps.length ? 'Strongest links that survive a check for chance (false-discovery rate 10%)' : '';
+    if (!ps.length) { box.innerHTML = '<p class="muted-note">Nothing stands out yet with these settings. More runs, or Fitbit data, will help.</p>'; return; }
+    ps.slice(0, 6).forEach(function (p, i) {
+      var a = meta(p.x) || {}, b = meta(p.y) || {}, card = document.createElement('button');
+      card.className = 'pcard'; card.type = 'button'; card.style.animationDelay = (i * 70) + 'ms';
+      var dir = (PACE[p.x] ? 'faster ' : 'higher ') + a.label.toLowerCase() + ', ' + (PACE[p.y] ? (p.r < 0 === !PACE[p.x] ? 'faster ' : 'slower ') : ((p.r > 0) !== !!PACE[p.x] ? 'higher ' : 'lower ')) + b.label.toLowerCase();
+      card.innerHTML = '<div class="pr" style="color:' + (p.r > 0 ? '#fc5a1f' : '#3b82f6') + '">' + (p.r > 0 ? '+' : '−') + Math.abs(p.r).toFixed(2) + '</div>' +
+        '<div class="pt2">' + esc(dir.charAt(0).toUpperCase() + dir.slice(1)) + '</div><div class="pm">' + strength(p.r).replace('a ', '') + ' · n ' + p.n + (S.level === 'minutes' ? ' minutes, ' + p.nEff + ' runs' : '') + '</div>';
+      card.addEventListener('click', function () { S.x = p.x; S.y = p.y; setView('scatter'); syncControls(); draw(); writeHash(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+      box.appendChild(card);
+    });
+  }
+
+  // ---------------------------------------------------------------- legend and timeline
+  function legend() {
+    var L = $('legend');
+    if (S.view === 'matrix') { L.innerHTML = '<span><span class="sw" style="background:#3b82f6"></span>goes down together</span><span><span class="sw" style="background:#3a3a3a"></span>no link</span><span><span class="sw" style="background:#fc5a1f"></span>goes up together</span><span>Faded squares could be chance. Click a square to open it.</span>'; return; }
+    if (S.c === 'kind') L.innerHTML = '<span><span class="sw" style="background:#3b82f6"></span>Easy</span><span><span class="sw" style="background:#fc5a1f"></span>Hard run</span>' + (S.view === 'scatter' ? '<span>- - trend line and 95% band</span>' : '<span>' + curveNote() + '</span>');
+    else if (S.c === 'none') L.innerHTML = S.view === 'scatter' ? '<span>- - trend line and 95% band</span>' : '<span>' + curveNote() + '</span>';
+    else L.innerHTML = '<span>' + esc((meta(S.c) || {}).label) + ': low<span class="seq"></span>high</span>';
+  }
+  var tl = $('tl');
+  function timeline() {
+    tl.innerHTML = '';
+    var all = rows(), dates = all.map(function (r) { return r.date; }).sort(); if (!dates.length) return;
+    var d0 = new Date(dates[0] + 'T12:00:00Z'), d1 = new Date(dates[dates.length - 1] + 'T12:00:00Z'), span = Math.max(1, (d1 - d0) / 864e5);
+    var X = function (iso) { return 10 + ((new Date(iso + 'T12:00:00Z') - d0) / 864e5) / span * 740; };
+    var weeks = {}; all.forEach(function (r) { var w = Math.floor((new Date(r.date + 'T12:00:00Z') - d0) / 864e5 / 7); weeks[w] = (weeks[w] || 0) + 1; });
+    var mx = Math.max.apply(null, Object.values(weeks)), bw = 740 / Math.ceil(span / 7 + 1);
+    Object.keys(weeks).forEach(function (w) {
+      var x = 10 + w * bw, h = 4 + 26 * weeks[w] / mx, iso = addDays(dates[0], w * 7);
+      var inn = (!S.from || addDays(iso, 6) >= S.from) && (!S.to || iso <= S.to);
+      el('rect', { 'class': 'tl-bar' + (inn ? ' in' : ''), x: x + 1, y: 36 - h, width: Math.max(1, bw - 2), height: h, rx: 2 }, tl);
+    });
+    var lab = function (iso, x, anchor) { var t = el('text', { 'class': 'tl-lab', x: x, y: 50, 'text-anchor': anchor }, tl); t.textContent = new Date(iso + 'T12:00:00Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
+    lab(S.from || dates[0], S.from ? X(S.from) : 10, 'start'); lab(S.to || dates[dates.length - 1], S.to ? X(S.to) : 750, 'end');
+    if (S.from || S.to) el('rect', { 'class': 'brush', x: S.from ? X(S.from) : 10, y: 2, width: (S.to ? X(S.to) : 750) - (S.from ? X(S.from) : 10), height: 36, rx: 4 }, tl);
+    tl._map = { d0: dates[0], span: span };
+  }
+  (function brush() {
+    var start = null;
+    function iso(ev) { var b = tl.getBoundingClientRect(), x = (ev.clientX - b.left) / b.width * 760; var t = Math.max(0, Math.min(1, (x - 10) / 740));
+      return addDays(tl._map.d0, Math.round(t * tl._map.span)); }
+    tl.addEventListener('pointerdown', function (e) { if (!tl._map) return; start = iso(e); tl.setPointerCapture(e.pointerId); });
+    tl.addEventListener('pointermove', function (e) { if (start == null) return; var a = start, b = iso(e); S.from = a < b ? a : b; S.to = a < b ? b : a; draw(); });
+    tl.addEventListener('pointerup', function (e) { if (start == null) return; var b = iso(e); if (b === start) { S.from = S.to = null; } start = null; draw(); patterns(); writeHash(); });
+  })();
+
+
+
+  // ---------------------------------------------------------------- insights (answers from the server's models)
+  var INS_TO_Q = { sleep: 'sleep-run', debt: 'debt-run', hrv: 'hrv-run', heat: 'heat' };
+  var MAX_CARDS = 3, allCards = false;
+  function insightCards() {
+    var box = $('insights'); box.innerHTML = '';
+    var rank = { clear: 0, unclear: 1, too_few: 2 };
+    var cards = (D.insights || []).slice().sort(function (a, b) { return rank[a.status] - rank[b.status]; });
+    var more = cards.length - MAX_CARDS;
+    $('cards-more').hidden = more <= 0;
+    $('cards-more').textContent = allCards ? 'Show fewer' : 'Show ' + more + ' more';
+    (allCards ? cards : cards.slice(0, MAX_CARDS)).forEach(function (c, i) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'icard'; b.style.animationDelay = (i * 60) + 'ms';
+      var chip = { clear: 'Clear', unclear: 'Not clear yet', too_few: 'Too little data' }[c.status];
+      var html = '<span class="ichip ' + c.status + '">' + chip + '</span><span class="iq">' + esc(c.ask) + '</span>';
+      if (c.status !== 'too_few') html += forest(c);
+      html += '<span class="itext">' + esc(c.text) + '</span>';
+      if (c.status !== 'too_few') html += '<span class="imeta">' + esc((c.effect > 0 ? '+' : '') + c.effect + ' ' + c.unit_y + ' for ' + c.unit_x +
+        ' (95% range ' + c.lo + ' to ' + c.hi + ') · holding ' + c.held + ' steady · ' + c.n + ' ' + c.unit) + '</span>';
+      if (c.note) html += '<span class="imeta">' + esc(c.note) + '</span>';
+      b.innerHTML = html;
+      var q = QUESTIONS.filter(function (x) { return x.id === INS_TO_Q[c.id]; })[0];
+      if (q) b.addEventListener('click', function () { ask(q); $('readout').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      else b.style.cursor = 'default';
+      box.appendChild(b);
+    });
+    if (!(D.insights || []).length) box.innerHTML = '<p class="muted-note">No questions can be answered yet.</p>';
+  }
+  // A one-line range plot: the dot is the best guess, the bar its 95% range, the dashed line zero.
+  // If the bar crosses zero, the data can't tell the direction yet.
+  function forest(c) {
+    var m = Math.max(Math.abs(c.lo), Math.abs(c.hi), Math.abs(c.effect), 1e-6) * 1.15;
+    var X = function (v) { return 8 + (v + m) / (2 * m) * 284; };
+    return '<svg class="forest" viewBox="0 0 300 30" role="img" aria-label="Effect ' + c.effect + ', range ' + c.lo + ' to ' + c.hi + '">' +
+      '<line class="zero" x1="' + X(0) + '" x2="' + X(0) + '" y1="2" y2="22"/>' +
+      '<line class="rng" x1="' + X(c.lo) + '" x2="' + X(c.hi) + '" y1="12" y2="12"/>' +
+      '<circle class="dot" cx="' + X(c.effect) + '" cy="12" r="5"/>' +
+      '<text x="' + X(0) + '" y="29" text-anchor="middle">no effect</text></svg>';
+  }
+
+  // ---------------------------------------------------------------- start with a question
+  // Each question is just a preset of the controls; everything stays adjustable after.
+  var QUESTIONS = [
+    { id: 'sleep-run', body: 1, text: 'Does a short night slow my next easy run?',
+      s: { level: 'runs', kind: 'E', x: 'sleep_vs', y: 'p150_trend', lag: 0, view: 'curve', h: 'none', c: 'none' } },
+    { id: 'debt-run', body: 1, text: 'Do a few short nights in a row add up?',
+      s: { level: 'runs', kind: 'E', x: 'debt3', y: 'p150_trend', lag: 0, view: 'scatter', h: 'none', c: 'none' } },
+    { id: 'hrv-run', body: 1, text: 'Is my easy run better when HRV is above usual?',
+      s: { level: 'runs', kind: 'E', x: 'hrv_vs', y: 'p150_trend', lag: 0, view: 'scatter', h: 'none', c: 'none' } },
+    { id: 'heat', text: 'How much does heat slow me down?',
+      s: { level: 'runs', kind: 'E', x: 'feels_c', y: 'p150', lag: 0, view: 'scatter', h: 'none', c: 'none' } },
+    { id: 'load-hrv', body: 1, text: 'Do big weeks drag my HRV below usual?',
+      s: { level: 'days', kind: 'all', x: 'fatigue', y: 'hrv_vs', lag: 1, view: 'scatter', h: 'none', c: 'none' } },
+    { id: 'late-sleep', body: 1, text: 'Does running late cost me sleep?',
+      s: { level: 'runs', kind: 'all', x: 'hour', y: 'sleep_min', lag: -1, view: 'curve', h: 'none', c: 'kind', trim: false } },
+    { id: 'cadence', text: 'Which cadence keeps my heart rate lowest at 5:15–5:45?',
+      s: { level: 'minutes', kind: 'E', x: 'cad', y: 'hr', lag: 0, view: 'curve', h: 'pace', hlo: 315, hhi: 345, c: 'kind' } },
+    { id: 'drift', text: 'Do long runs make my heart rate drift?',
+      s: { level: 'runs', kind: 'all', x: 'minutes', y: 'drift', lag: 0, view: 'scatter', h: 'none', c: 'kind' } },
+  ];
+  // Only a few examples on the page; the rest stay as presets for the insight cards.
+  var SHOWN = ['sleep-run', 'heat', 'cadence', 'drift', 'debt-run'], MAX_SHOWN = 3;
+  function questions() {
+    var box = $('questions'); box.innerHTML = '';
+    var avail = QUESTIONS.filter(function (q) { return !q.body || D.has_health; });
+    SHOWN.map(function (id) { return avail.filter(function (q) { return q.id === id; })[0]; })
+      .filter(Boolean).slice(0, MAX_SHOWN).forEach(function (q) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'q' + (S.q === q.id ? ' on' : ''); b.textContent = q.text; b.dataset.q = q.id;
+      b.addEventListener('click', function () { ask(q); }); box.appendChild(b);
+    });
+  }
+  // Apply a set of controls (a preset, or the model's answer) and redraw in place:
+  // only the chart, readout, controls and patterns change; nothing reloads.
+  function applyState(s, id) {
+    var levelChanged = s.level !== S.level;
+    S.from = S.to = null; S.hlo = S.hhi = null;
+    Object.keys(s).forEach(function (k) { if (k in S) S[k] = s[k]; });
+    S.q = id || null; dayMap = null; if (!('trim' in s)) S.trim = true;
+    if (levelChanged) initPlot();
+    syncControls(); holdRange(s.hlo == null);
+    setView(S.view); draw(); patterns(); writeHash();
+    document.querySelectorAll('#questions .q').forEach(function (b) { b.classList.toggle('on', b.dataset.q === id); });
+  }
+  function ask(q) { applyState(q.s, q.id); hideNote(); }
+
+  // ---------------------------------------------------------------- ask the local model
+  function note(text, err) { var n = $('asknote'); if (!n) return; n.textContent = text; n.className = 'ask-note' + (err ? ' err' : ''); n.hidden = false; }
+  function hideNote() { var n = $('asknote'); if (n) n.hidden = true; }
+  function wireAsk() {
+    var form = $('ask'); if (!form) return;
+    var input = $('askq'), btn = $('askb'), stage = document.querySelector('.stage');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var question = input.value.trim(); if (question.length < 3 || btn.disabled) return;
+      btn.disabled = true; btn.textContent = 'Thinking…'; stage.classList.add('thinking');
+      note('Picking the right chart for that…');
+      var ctl = window.AbortController ? new AbortController() : null, timer = setTimeout(function () { if (ctl) ctl.abort(); }, 90000);
+      fetch('/lab/ask', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ question: question }), signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) {
+          var j = res.j;
+          if (!res.ok || j.error) { note(j.error || 'Something went wrong. Try again.', true); return; }
+          if (j.status === 'cannot_answer') { note(j.note || "The app doesn't track that yet.", true); return; }
+          applyState(j.state, null);
+          note((j.note || 'Here it is.') + ' Change anything below to dig further.');
+          var ro = $('readout').getBoundingClientRect();
+          if (ro.top < 0 || ro.top > window.innerHeight * .6) $('asknote').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        })
+        .catch(function () { note('No answer in time. The model may still be loading; try again.', true); })
+        .then(function () { clearTimeout(timer); btn.disabled = false; btn.textContent = 'Ask'; stage.classList.remove('thinking'); });
+    });
+  }
+  function clearQ() { if (!S.q) return; S.q = null; document.querySelectorAll('#questions .q').forEach(function (b) { b.classList.remove('on'); }); }
+
+  // ---------------------------------------------------------------- controls
+  function fillSelect(sel, list, val, extra) {
+    sel.innerHTML = '';
+    (extra || []).forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; sel.appendChild(op); });
+    var groups = {};
+    list.forEach(function (m) { if (!groups[m.g]) { groups[m.g] = document.createElement('optgroup'); groups[m.g].label = m.g; sel.appendChild(groups[m.g]); }
+      var op = document.createElement('option'); op.value = m.key; op.textContent = m.label + (m.body && !D.has_health ? ' (needs Fitbit)' : ''); groups[m.g].appendChild(op); });
+    sel.value = val;
+    if (sel.value !== val && list.length) sel.value = list[0].key;
+  }
+  function syncControls() {
+    var list = metricList();
+    var have = function (k) { return list.some(function (m) { return m.key === k; }); };
+    if (!have(S.x)) S.x = list[1] ? list[1].key : list[0].key;
+    if (!have(S.y)) S.y = list[0].key;
+    fillSelect($('x'), list, S.x); fillSelect($('y'), list, S.y);
+    fillSelect($('c'), list.filter(function (m) { return m.unit !== '0/1'; }), S.c, S.level === 'days' ? [['none', 'Nothing']] : [['kind', 'Easy or hard'], ['none', 'Nothing']]);
+    if (S.level === 'days' && S.c === 'kind') S.c = 'none';
+    $('c').value = S.c;
+    fillSelect($('h'), list.filter(function (m) { return m.unit !== '0/1'; }), S.h, [['none', 'Nothing']]);
+    $('h').value = S.h || 'none';
+    $('kind').style.opacity = S.level === 'days' ? .4 : 1;
+    document.querySelectorAll('#kind .chip-t').forEach(function (b) { b.classList.toggle('on', b.dataset.k === S.kind); b.disabled = S.level === 'days'; });
+    document.querySelectorAll('.lvl button').forEach(function (b, i) { b.classList.toggle('on', b.dataset.level === S.level); if (b.dataset.level === S.level) $('lvl-bg').style.transform = 'translateX(' + (i * 100) + '%)'; });
+    $('lvl-note').textContent = { runs: 'One dot per run. Body data joins each run by date.', minutes: 'One dot per steady minute of running (first 5 minutes skipped). Good for cadence, stride and heart rate at a given pace.', days: 'One dot per day: Fitbit sleep and vitals next to your training.' }[S.level];
+    $('lagbox').hidden = S.level === 'minutes';
+    $('lag').value = S.lag; lagText();
+    $('trim').setAttribute('aria-pressed', S.trim);
+    holdRange(false);
+  }
+  function lagText() {
+    if (S.level === 'runs') { $('laglab').textContent = 'Body data from'; $('lagv').textContent = S.lag === 0 ? 'the morning of the run (the night before)' : S.lag > 0 ? S.lag + ' day' + (S.lag > 1 ? 's' : '') + ' before the run' : (-S.lag) + ' day' + (S.lag < -1 ? 's' : '') + ' after the run'; }
+    else { $('laglab').textContent = 'Y measured'; $('lagv').textContent = S.lag === 0 ? 'the same day as X' : S.lag > 0 ? S.lag + ' day' + (S.lag > 1 ? 's' : '') + ' after X' : (-S.lag) + ' day' + (S.lag < -1 ? 's' : '') + ' before X'; }
+  }
+  function holdRange(reset) {
+    var box = $('hr2'), lo = $('hlo'), hi = $('hhi');
+    if (!S.h || S.h === 'none') { box.hidden = true; $('hrv').textContent = ''; S.hlo = S.hhi = null; return; }
+    var v = rows().map(function (r) { return r[S.h]; }).filter(function (x) { return x != null; });
+    if (!v.length) { box.hidden = true; $('hrv').textContent = 'No data'; return; }
+    var a = quantile(v, 0), b = quantile(v, 1), step = (b - a) / 200 || 1;
+    [lo, hi].forEach(function (e) { e.min = a; e.max = b; e.step = step; });
+    if (reset || S.hlo == null) { S.hlo = a; S.hhi = b; }
+    lo.value = S.hlo; hi.value = S.hhi; box.hidden = false;
+    var f = $('hfill'), p0 = (S.hlo - a) / ((b - a) || 1) * 100, p1 = (S.hhi - a) / ((b - a) || 1) * 100;
+    f.style.left = p0 + '%'; f.style.width = (p1 - p0) + '%';
+    var inside = v.filter(function (x) { return x >= S.hlo && x <= S.hhi; }).length;
+    $('hrv').textContent = fmt(S.h, S.hlo) + ' – ' + fmt(S.h, S.hhi) + ' ' + unitOf(S.h) + ' · ' + inside + ' of ' + v.length;
+  }
+  function setView(v) { S.view = v; document.querySelectorAll('#views .chip-t').forEach(function (b) { b.classList.toggle('on', b.dataset.v === v); }); }
+
+  function wire() {
+    document.querySelectorAll('.lvl button').forEach(function (b) { b.addEventListener('click', function () {
+      if (S.level === b.dataset.level) return;
+      S.level = b.dataset.level; S.from = S.to = null; S.hlo = S.hhi = null;
+      if (S.level === 'minutes') { S.x = 'cad'; S.y = 'hr'; S.h = 'pace'; S.c = 'kind'; S.lag = 0; }
+      else if (S.level === 'days') { S.x = 'km7'; S.y = D.has_health ? 'hrv_vs' : 'km_day'; S.h = 'none'; S.c = 'none'; }
+      else { S.x = 'cad'; S.y = 'hr'; S.h = 'pace'; S.c = 'kind'; S.lag = 0; }
+      initPlot(); syncControls(); holdRange(true); draw(); patterns(); writeHash(); }); });
+    $('trim').addEventListener('click', function () { S.trim = !S.trim; this.setAttribute('aria-pressed', S.trim); draw(); patterns(); writeHash(); });
+    document.querySelector('.lab-side').addEventListener('change', clearQ);
+    document.querySelector('.lab-side').addEventListener('click', function (e) { if (e.target.closest('button')) clearQ(); });
+    $('x').addEventListener('change', function () { S.x = this.value; draw(); writeHash(); });
+    $('y').addEventListener('change', function () { S.y = this.value; draw(); writeHash(); });
+    $('c').addEventListener('change', function () { S.c = this.value; draw(); writeHash(); });
+    $('swap').addEventListener('click', function () { var t = S.x; S.x = S.y; S.y = t; syncControls(); draw(); writeHash(); });
+    $('h').addEventListener('change', function () { S.h = this.value; holdRange(true); draw(); patterns(); writeHash(); });
+    ['hlo', 'hhi'].forEach(function (id) { $(id).addEventListener('input', function () {
+      var a = +$('hlo').value, b = +$('hhi').value; S.hlo = Math.min(a, b); S.hhi = Math.max(a, b); holdRange(false); draw(); }); });
+    ['hlo', 'hhi'].forEach(function (id) { $(id).addEventListener('change', function () { patterns(); writeHash(); }); });
+    $('lag').addEventListener('input', function () { S.lag = +this.value; lagText(); draw(); });
+    $('lag').addEventListener('change', function () { patterns(); writeHash(); });
+    document.querySelectorAll('#kind .chip-t').forEach(function (b) { b.addEventListener('click', function () { S.kind = b.dataset.k; syncControls(); draw(); patterns(); writeHash(); }); });
+    document.querySelectorAll('#views .chip-t').forEach(function (b) { b.addEventListener('click', function () { setView(b.dataset.v); draw(); writeHash(); }); });
+  }
+
+  readHash();
+  fetch('/lab/data.json', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (data) {
+    D = data; initPlot(); wire(); wireAsk(); questions();
+    $('cards-more').addEventListener('click', function () { allCards = !allCards; insightCards(); }); insightCards(); syncControls(); setView(S.view); draw(); patterns();
+  }).catch(function () { $('sent').textContent = 'Couldn\'t load your data.'; });
+})();
+</script>
+{% endblock %}

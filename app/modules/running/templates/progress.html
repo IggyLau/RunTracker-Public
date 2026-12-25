@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% set page = "progress" %}
+{% block title %}Progress{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% macro dur(minutes) %}{% set m = minutes|round|int %}{% if m >= 60 %}{{ m // 60 }}h {{ m % 60 }}m{% else %}{{ m }}m{% endif %}{% endmacro %}
+{% macro runlink(x) %}/running/calendar?month={{ x.day.strftime('%Y-%m') }}&run={{ x.id }}{% endmacro %}
+{% block content %}
+
+{# ---- 1. this week + past 12 weeks ---- #}
+{% set wk = p.this %}{% set c = p.week_chart %}{% set pc = p.plan_chart %}
+<section class="card">
+  <p class="card-title">This week</p>
+  <dl class="big-stats">
+    <div><dt>Distance</dt><dd>{{ '%.1f' % wk.km }} <small>km</small></dd></div>
+    <div><dt>Time</dt><dd>{{ dur(wk.minutes) }}</dd></div>
+    <div><dt>Runs</dt><dd>{{ wk.runs }}</dd></div>
+  </dl>
+  <p class="card-sub">Past 12 weeks · 4-week average {{ '%.0f' % p.avg4 }} km{% if wk.plan_km %} · plan this week {{ wk.plan_km|int }} km{% endif %}</p>
+  <svg class="chart" viewBox="0 0 {{ c.w }} {{ c.h }}" role="img" aria-label="Kilometres per week for the past 12 weeks">
+    <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".45"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
+    {% for g in c.grid %}<line class="grid" x1="{{ c.x0 }}" x2="{{ c.x1 }}" y1="{{ g.y }}" y2="{{ g.y }}"/><text class="ylab" x="{{ c.x1 + 6 }}" y="{{ g.y + 4 }}">{{ g.v|int }} km</text>{% endfor %}
+    {% for q in c.pts %}{% if loop.first or q.start.day <= 7 %}<text class="xlab" x="{{ q.cx }}" y="{{ c.h - 4 }}" text-anchor="middle">{{ q.start.strftime('%b')|upper }}</text>{% endif %}{% endfor %}
+    <path class="area" d="{{ c.area }}" fill="url(#fade)"/>
+    {% if pc.path %}<path class="plan-line" d="{{ pc.path }}"/>{% endif %}
+    <path class="line" d="{{ c.path }}"/>
+    {% for q in c.pts %}
+      <circle class="pt {{ 'now' if loop.last }}" cx="{{ q.cx }}" cy="{{ q.cy }}" r="{{ 5 if loop.last else 3.5 }}"/>
+      <rect class="hit" x="{{ q.cx - 14 }}" y="0" width="28" height="{{ c.y1 }}" tabindex="0"
+            data-tip="Week of {{ q.label }}: {{ '%.1f' % q.km }} km · {{ q.runs }} run{{ 's' if q.runs != 1 }}{% if q.plan_km %} · plan {{ q.plan_km|int }} km{% endif %}"/>
+    {% endfor %}
+  </svg>
+  {% if pc.path %}<p class="legend"><span class="key k-line"></span>You <span class="key k-plan"></span>Plan</p>{% endif %}
+</section>
+
+{# ---- 2. streak + training log ---- #}
+<div class="pair">
+  <section class="card">
+    <p class="card-title">Streak</p>
+    <p class="streak"><span class="flame" aria-hidden="true"></span><b>{{ p.streak }}</b></p>
+    <p class="card-sub center">week{{ 's' if p.streak != 1 }} in a row with 3+ runs</p>
+  </section>
+  <section class="card">
+    <p class="card-title">Training log</p>
+    {% for w in p.log %}
+      <div class="log-row">
+        <span class="log-label">{{ w.label }}</span><span class="log-time">{{ dur(w.minutes) }}</span>
+      </div>
+      <div class="log-dots">
+        {% for d in w.days %}
+          <span class="ld-cell" {% if d.r %}tabindex="0" data-tip="{{ d.d.strftime('%a %b %-d') }}: {{ '%.1f' % d.km }} km{{ ' · ' ~ d.tag if d.tag != 'E' }}"{% endif %}>
+            <span class="ld {{ 'on t-' ~ d.tag if d.r else ('future' if d.future else '') }}" style="{% if d.r %}width:{{ d.r * 2 }}px{% endif %}"></span>
+          </span>
+        {% endfor %}
+      </div>
+    {% endfor %}
+    <p class="legend small"><span class="ld on t-E"></span>Easy <span class="ld on t-Q1"></span>Q session</p>
+  </section>
+</div>
+
+{# ---- 3. fitness ---- #}
+{% set f = p.fitness %}
+<section class="card" id="fitness">
+  <p class="card-title">Fitness <span class="card-hint">easy pace at {{ ref_hr }} bpm</span></p>
+  <form class="refhr" method="post" action="/running/settings/ref-hr">
+    <label for="bpm">Compare runs at</label>
+    <input type="range" id="bpm" name="bpm" min="{{ ref_choices[0] }}" max="{{ ref_choices[-1] }}" step="5" value="{{ ref_hr }}"
+      oninput="this.nextElementSibling.textContent = this.value + ' bpm'" onchange="refHr(this.form)">
+    <output for="bpm">{{ ref_hr }} bpm</output>
+  </form>
+  {% if f %}
+  <div class="headline">
+    <span class="hero">{{ f.now|pace }}<small> /km</small></span>
+    {% if f.change is not none %}
+      {% if f.change >= 3 %}<span class="delta up">▲ {{ f.change|round|int }} s/km faster</span>
+      {% elif f.change <= -3 %}<span class="delta down">▼ {{ (-f.change)|round|int }} s/km slower</span>
+      {% else %}<span class="delta flat">● holding steady</span>{% endif %}
+      <span class="card-sub">vs 4 weeks ago</span>
+    {% endif %}
+  </div>
+  {% set d = f.dots %}{% set l = f.line %}
+  <svg class="chart" viewBox="0 0 {{ d.w }} {{ d.h }}" role="img" aria-label="Easy pace at {{ ref_hr }} bpm for each run, with a 4-week trend line. Higher is fitter.">
+    {% for g in d.grid %}<line class="grid" x1="{{ d.x0 }}" x2="{{ d.x1 }}" y1="{{ g.y }}" y2="{{ g.y }}"/><text class="ylab" x="{{ d.x1 + 6 }}" y="{{ g.y + 4 }}">{{ g.v|pace }}</text>{% endfor %}
+    {% set ns = namespace(m='') %}
+    {% for q in d.pts %}{% set mm = q.day.strftime('%b') %}{% if mm != ns.m %}{% set ns.m = mm %}<text class="xlab" x="{{ q.cx }}" y="{{ d.h - 4 }}" text-anchor="middle">{{ mm|upper }}</text>{% endif %}{% endfor %}
+    {% for q in d.pts %}<circle class="dot-run" cx="{{ q.cx }}" cy="{{ q.cy }}" r="3.5"/>{% endfor %}
+    <path class="line" d="{{ l.path }}"/>
+    {% for q in l.pts %}
+      <a href="{{ runlink(q) }}"><circle class="hit" cx="{{ q.cx }}" cy="{{ d.pts[loop.index0].cy }}" r="9" tabindex="0"
+        data-tip="{{ q.day.strftime('%b %-d') }}: {{ q.p150|pace }}/km at {{ ref_hr }} bpm (ran {{ q.pace|pace }} at {{ q.hr|round|int }} bpm) · trend {{ q.roll|pace }}"/></a>
+    {% endfor %}
+  </svg>
+  <p class="legend"><span class="key k-dot"></span>One run <span class="key k-line"></span>4-week trend · higher = fitter</p>
+  <details class="explain"><summary>How this is worked out</summary>
+    <p>For each run, the app takes the steady easy minutes (after the first 10, between 5:00 and 8:00/km, no pace jumps) and works out how far you went per heartbeat. That number goes up if you run faster at the same heart rate or the same pace at a lower one, so the route and the workout type don't skew it. It's shown as the pace that would mean at {{ ref_hr }} bpm. The slider only changes that yardstick: every run moves by the same percentage, so the trend and whether you're getting fitter stay the same. Pick the heart rate closest to how you actually run easy, so the pace number is realistic. Single runs bounce around by about 6%, so read the line, not the dots. Hot days push heart rate up and make a run look less fit.</p>
+    <p>{{ f.n }} runs since {{ f.first.strftime('%b %-d') }} had enough steady easy minutes.</p>
+  </details>
+  {% else %}<p class="card-sub">Needs runs with heart rate and at least 10 steady easy minutes.</p>{% endif %}
+</section>
+<script>
+  // Swap only the Fitness card when the slider moves, instead of reloading the page.
+  // Falls back to a normal form post if anything goes wrong.
+  function refHr(form) {
+    var sec = form.closest('section'), open = sec.querySelector('details[open]');
+    sec.classList.add('loading');
+    fetch(form.action, {method: 'POST', body: new URLSearchParams(new FormData(form)), credentials: 'same-origin'})
+      .then(function (r) { if (!r.ok) throw r; return r.text(); })
+      .then(function (html) {
+        var fresh = new DOMParser().parseFromString(html, 'text/html').getElementById('fitness');
+        if (!fresh) throw 0;
+        if (open) { var d = fresh.querySelector('details'); if (d) d.open = true; }
+        sec.replaceWith(fresh);
+        fresh.querySelector('#bpm').focus({preventScroll: true});
+      })
+      .catch(function () { form.submit(); });
+  }
+</script>
+
+{# ---- training load and form ---- #}
+{% if tl %}
+<section class="card">
+  <p class="card-title">Training load <span class="card-hint">from your Garmin heart-rate zones</span></p>
+  <div class="headline">
+    <span class="hero">{{ '%+d' % tl.now.form|round|int }}<small> form</small></span>
+    <span class="delta flat">{{ tl.word }}</span>
+  </div>
+  {% set a = tl.fit %}{% set b = tl.fat %}
+  <svg class="chart" viewBox="0 0 {{ a.w }} {{ a.h }}" role="img" aria-label="Fitness (6-week load) and fatigue (1-week load) over the last 12 weeks">
+    {% for g in a.grid %}<line class="grid" x1="{{ a.x0 }}" x2="{{ a.x1 }}" y1="{{ g.y }}" y2="{{ g.y }}"/><text class="ylab" x="{{ a.x1 + 6 }}" y="{{ g.y + 4 }}">{{ g.v|round|int }}</text>{% endfor %}
+    {% set ns = namespace(m='') %}
+    {% for q in a.pts %}{% set mm = q.day.strftime('%b') %}{% if mm != ns.m %}{% set ns.m = mm %}<text class="xlab" x="{{ q.cx }}" y="{{ a.h - 4 }}" text-anchor="middle">{{ mm|upper }}</text>{% endif %}{% endfor %}
+    <path class="line tl-fat" d="{{ b.path }}"/>
+    <path class="line tl-fit" d="{{ a.path }}"/>
+    {% for q in a.pts %}<circle class="hit" cx="{{ q.cx }}" cy="{{ q.cy }}" r="5" tabindex="0"
+      data-tip="{{ q.day.strftime('%b %-d') }}: fitness {{ q.fitness|round|int }}, fatigue {{ q.fatigue|round|int }}, form {{ '%+d' % q.form|round|int }}{% if q.load_day %} · ran {{ q.load_day|round|int }} load{% endif %}"/>{% endfor %}
+  </svg>
+  <p class="legend"><span class="key k-line"></span>Fitness, 6 weeks <span class="key k-dash"></span>Fatigue, 1 week</p>
+  <svg class="chart form-strip" viewBox="0 0 {{ tl.bw }} 60" role="img" aria-label="Form each day: fitness minus fatigue">
+    <line class="grid" x1="{{ tl.x0 }}" x2="{{ tl.x1 }}" y1="{{ tl.mid }}" y2="{{ tl.mid }}"/>
+    <text class="ylab" x="{{ tl.x1 + 6 }}" y="{{ tl.mid - 10 }}">fresh</text><text class="ylab" x="{{ tl.x1 + 6 }}" y="{{ tl.mid + 18 }}">tired</text>
+    {% for q in tl.bars %}<rect class="{{ 'fb-up' if q.up else 'fb-down' }}" x="{{ q.x }}" y="{{ q.y }}" width="{{ q.w }}" height="{{ q.h }}" rx="1"
+      data-tip="{{ q.day.strftime('%b %-d') }}: form {{ '%+d' % q.form|round|int }}"/>{% endfor %}
+  </svg>
+  <details class="explain"><summary>How this is worked out</summary>
+    <p><b>What the numbers mean.</b> Load is points per day: an easy hour in zone 2 is about 120, a hard 10 km about 150–200. Fitness is roughly your average daily load over 6 weeks, so 100 means you've averaged about 100 points a day. Fatigue is the same over the last week. Form = fitness − fatigue: around −10 to −30 is a normal training block, below −40 is heavy, and you want it above 0 on race day.</p>
+    <p>Each run's load is its minutes in your Garmin heart-rate zones, with zone 5 counting five times as much as zone 1 (Edwards' method). Fitness is your average daily load over about 6 weeks, fatigue over about a week. Form is fitness minus fatigue going into the day: below zero you're carrying recent work, which is normal in a build; well above zero you're fresh, as you should be on race day. These use the usual textbook time spans, not ones fitted to you.{% if tl.settling %} The numbers are still settling: they need about 6 weeks of runs from {{ tl.first.strftime('%b %-d') }}.{% endif %}</p>
+  </details>
+</section>
+{% endif %}
+
+{# ---- sleep ---- #}
+{% if sl %}
+<section class="card">
+  <p class="card-title">Sleep <span class="card-hint">last 8 weeks, from Fitbit</span></p>
+  <div class="headline">
+    <span class="hero">{{ (sl.median // 60)|int }}h {{ '%02d' % (sl.median % 60)|int }}<small> typical night</small></span>
+    <span class="card-sub">{{ sl.missing }} of {{ sl.count }} nights not tracked</span>
+  </div>
+  <svg class="chart" viewBox="0 0 {{ sl.w }} {{ sl.h }}" role="img" aria-label="Hours of sleep each night for the last 8 weeks; nights without data marked NA">
+    {% for g in sl.grid %}<line class="grid" x1="{{ sl.x0 }}" x2="{{ sl.x1 }}" y1="{{ g.y }}" y2="{{ g.y }}"/><text class="ylab" x="{{ sl.x1 + 6 }}" y="{{ g.y + 4 }}">{{ g.label }}</text>{% endfor %}
+    {% set ns = namespace(m='') %}
+    {% for n in sl.nights %}{% set mm = n.day.strftime('%b') %}{% if mm != ns.m %}{% set ns.m = mm %}<text class="xlab" x="{{ n.x }}" y="{{ sl.h - 4 }}">{{ mm|upper }}</text>{% endif %}{% endfor %}
+    {% for n in sl.nights %}
+      {% if n.ok %}<rect class="sl-bar" x="{{ n.x }}" y="{{ n.y }}" width="{{ n.w }}" height="{{ n.h }}" rx="1.5" tabindex="0"
+        data-tip="Night before {{ n.day.strftime('%a %b %-d') }}: {{ (n.mins // 60)|int }}h {{ '%02d' % (n.mins % 60)|int }}{% if n.deep %} · deep {{ n.deep|round|int }} min{% endif %}{% if n.rem %} · REM {{ n.rem|round|int }} min{% endif %}"/>
+      {% elif not n.before %}<rect class="sl-na" x="{{ n.x }}" y="{{ sl.base - 6 }}" width="{{ n.w }}" height="6" rx="1.5" tabindex="0"
+        data-tip="Night before {{ n.day.strftime('%a %b %-d') }}: NA, no sleep tracked"/>{% endif %}
+    {% endfor %}
+    <line class="sl-med" x1="{{ sl.x0 }}" x2="{{ sl.x1 }}" y1="{{ sl.median_y }}" y2="{{ sl.median_y }}"/>
+  </svg>
+  <p class="legend"><span class="key k-sl"></span>Sleep that night <span class="key k-med"></span>Your typical night <span class="key k-na"></span>NA: not tracked</p>
+</section>
+{% endif %}
+
+{# ---- 4. marathon prediction ---- #}
+<section class="card">
+  <p class="card-title">Marathon prediction <span class="card-hint">from your last 6 weeks</span></p>
+  {% if p.preds %}{% set best = p.preds[0] %}
+  <div class="headline">
+    <span class="hero">{{ best.t|hms }}</span>
+    <span class="card-sub">from your {{ best.from }} on {{ best.src.day.strftime('%b %-d') }} ({{ best.src.t|hms }})</span>
+  </div>
+  {# goals come from the plan file: "goals": [{"label": "Goal", "minutes": 240}] #}
+  {% set goals = plan.raw.get('goals', []) %}
+  {% set marks = p.preds|map(attribute='t')|list %}
+  {% for g in goals %}{% set _ = marks.append(g.minutes * 60) %}{% endfor %}
+  {% set lo, hi = (marks|min // 1800) * 1800, (marks|max // 1800 + 1) * 1800 %}
+  <div class="goal-scale" aria-hidden="true">
+    {% for g in goals %}
+      <span class="goal-mark" style="left: {{ (100 * (g.minutes * 60 - lo) / (hi - lo))|round(1) }}%"><i></i>{{ g.label }}</span>
+    {% endfor %}
+    {% for pr in p.preds %}
+      <span class="pred-dot {{ 'best' if loop.first }}" tabindex="0" data-tip="From {{ pr.from }}: {{ pr.t|hms }}"
+            style="left: {{ [[100 * (pr.t - lo) / (hi - lo), 0]|max, 100]|min|round(1) }}%"></span>
+    {% endfor %}
+    <span class="scale-end l">{{ lo|hms }}</span><span class="scale-end r">{{ hi|hms }}</span>
+  </div>
+  <ul class="pred-list">
+    {% for pr in p.preds %}<li><span>From {{ pr.from }}</span><b>{{ pr.t|hms }}</b></li>{% endfor %}
+  </ul>
+  <p class="card-sub">Riegel's formula on your fastest stretches in training, not races, so treat it as a rough floor. A recent race gives a better number.</p>
+  {% else %}<p class="card-sub">No 5k or longer in the last 6 weeks yet.</p>{% endif %}
+</section>
+
+{# ---- 5. best efforts ---- #}
+{% set e = p.efforts[effort] %}
+<section class="card">
+  <p class="card-title">Best efforts <span class="card-hint">since {{ history_start.strftime('%b %-d') }}</span></p>
+  <nav class="chips" aria-label="Distance">
+    {% for n in effort_names %}<a class="chip-btn {{ 'on' if n == effort }}" href="/running/progress?effort={{ n }}#efforts">{{ n }}</a>{% endfor %}
+  </nav>
+  <div id="efforts">
+  {% if e.top %}
+    {% set pr = e.top[0] %}
+    <div class="pr">
+      <span class="medal m1">PR</span>
+      <div><a class="hero link-plain" href="{{ runlink(pr) }}">{{ pr.t|hms }}</a> <span class="card-sub">{{ pr.pace|pace }}/km</span>
+        <p class="card-sub">{{ pr.day.strftime('%B %-d, %Y') }}</p></div>
+      <div class="podium">
+        {% for x in e.top[1:] %}<a class="link-plain" href="{{ runlink(x) }}"><span class="medal m{{ loop.index + 1 }}">{{ loop.index + 1 }}</span> {{ x.t|hms }}</a>{% endfor %}
+      </div>
+    </div>
+    {% if e.recent %}
+      <p class="card-sub">Best in the last 6 weeks: <a class="link" href="{{ runlink(e.recent) }}">{{ e.recent.t|hms }} on {{ e.recent.day.strftime('%b %-d') }}</a>
+        {% if e.recent.id == pr.id and e.recent.day == pr.day %}· that's your PR{% else %}· {{ (e.recent.t - pr.t)|hms }} off your PR{% endif %}</p>
+    {% endif %}
+    <p class="card-sub">Fastest {{ effort }} stretch inside any run, from {{ e.n }} runs. Tap a time to open the run and check it.</p>
+  {% else %}<p class="card-sub">No run long enough yet.</p>{% endif %}
+  </div>
+</section>
+{% endblock %}

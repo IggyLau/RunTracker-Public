@@ -1,0 +1,210 @@
+{
+ "name": "Synthetic test plan",
+ "start": "2026-03-16",
+ "race_date": "2026-07-05",
+ "paces": {
+  "comment": "Made up for the tests.",
+  "E": {
+   "fast_limit": 345,
+   "slow_ok": 480
+  },
+  "M": [
+   {
+    "from": "2026-03-15",
+    "target": 315
+   },
+   {
+    "from": "2026-04-12",
+    "target": 310
+   },
+   {
+    "from": "2026-05-24",
+    "target": 305
+   }
+  ],
+  "T": {
+   "target": 270,
+   "tol": 6
+  },
+  "TENK": {
+   "target": 262,
+   "tol": 6
+  },
+  "I": {
+   "target": 248,
+   "tol": 6
+  },
+  "R": {
+   "target": 232,
+   "tol": 8
+  },
+  "M_tol": 8
+ },
+ "easy": {
+  "max_minutes": 60
+ },
+ "weeks": [
+  {
+   "n": 16,
+   "km": 40,
+   "slots": [
+    {
+     "id": "Q2",
+     "label": "Q2 · Threshold",
+     "type": "quality",
+     "text": "Thursday: 2E + 5 × 1 km T, 1 min rest + 2E",
+     "parts": [
+      {
+       "zone": "T",
+       "reps": 5,
+       "km": 1.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 15,
+   "km": 50,
+   "slots": [
+    {
+     "id": "Q1",
+     "label": "Q1 · Marathon pace",
+     "type": "quality",
+     "text": "2E + 10 M + 2E + 4 M + 2E",
+     "parts": [
+      {
+       "zone": "M",
+       "reps": 1,
+       "km": 10.0
+      },
+      {
+       "zone": "M",
+       "reps": 1,
+       "km": 4.0
+      }
+     ]
+    },
+    {
+     "id": "Q2",
+     "label": "Q2 · Threshold",
+     "type": "quality",
+     "text": "3E + 3 × 2 km T, 2 min rest + 2E",
+     "parts": [
+      {
+       "zone": "T",
+       "reps": 3,
+       "km": 2.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 14,
+   "km": 52,
+   "slots": [
+    {
+     "id": "Q1",
+     "label": "Q1 · Threshold",
+     "type": "quality",
+     "text": "2E + 2 × 2.5 km T, 2 min rest + 2E",
+     "parts": [
+      {
+       "zone": "T",
+       "reps": 2,
+       "km": 2.5
+      }
+     ]
+    },
+    {
+     "id": "Q2",
+     "label": "Q2 · Intervals",
+     "type": "quality",
+     "text": "30 min E + 6 × 3 min I, 2 min jog + 2E",
+     "parts": [
+      {
+       "zone": "I",
+       "reps": 6,
+       "minutes": 3.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 13,
+   "km": 45,
+   "slots": [
+    {
+     "id": "Q1",
+     "label": "Q1 · Long run",
+     "type": "long",
+     "text": "90–110 min easy",
+     "min_minutes": 90,
+     "max_minutes": 110
+    },
+    {
+     "id": "Q2",
+     "label": "Q2 · Threshold",
+     "type": "quality",
+     "text": "Tuesday: 3E + 4 × 1 km T, 1 min rest + 2E",
+     "parts": [
+      {
+       "zone": "T",
+       "reps": 4,
+       "km": 1.0
+      }
+     ]
+    },
+    {
+     "id": "RACE",
+     "label": "10 km race",
+     "type": "race",
+     "km": 10,
+     "date": "2026-04-11"
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "km": 55,
+   "slots": [
+    {
+     "id": "Q1",
+     "label": "Q1 · Long run",
+     "type": "long",
+     "text": "100–110 min easy",
+     "min_minutes": 100,
+     "max_minutes": 110
+    },
+    {
+     "id": "Q2",
+     "label": "Q2 · 10k pace",
+     "type": "quality",
+     "text": "2E + 5 × 1.5 km @ 10k pace, 2 min jog + 2E",
+     "parts": [
+      {
+       "zone": "TENK",
+       "reps": 5,
+       "km": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 1,
+   "km": 60,
+   "slots": [
+    {
+     "id": "RACE",
+     "label": "Marathon",
+     "type": "race",
+     "km": 42.2,
+     "date": "2026-07-05"
+    }
+   ]
+  }
+ ]
+}

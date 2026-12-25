@@ -1,0 +1,13 @@
+<div class="block-row">
+  <input name="reps" type="number" min="1" max="50" step="1" value="{{ b.reps if b else 1 }}" aria-label="Count" class="n">
+  <span aria-hidden="true">×</span>
+  <input name="amount" type="number" min="0.1" max="300" step="0.1" value="{{ '%g' % b.amount if b else '' }}" aria-label="Amount" class="n" required>
+  <select name="unit" aria-label="Unit">
+    {% for u in UNITS %}<option value="{{ u }}" {{ 'selected' if b and b.unit == u }}>{{ u }}</option>{% endfor %}
+  </select>
+  <select name="zone" aria-label="Intensity">
+    {% for z, name in ZONES.items() %}<option value="{{ z }}" {{ 'selected' if b and b.zone == z }}>{{ '10k' if z == 'TENK' else z }} · {{ name }}</option>{% endfor %}
+  </select>
+  <input name="rest" type="text" maxlength="40" value="{{ b.rest if b else '' }}" placeholder="rest, e.g. 2 min jog" aria-label="Rest between reps" class="rest">
+  <button class="rm" type="button" aria-label="Remove block">✕</button>
+</div>

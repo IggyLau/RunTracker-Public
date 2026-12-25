@@ -1,0 +1,21 @@
+# Start from nothing, then let in only what the image needs.
+# So .env, databases, tests and notes can't end up in an image by accident.
+*
+!requirements.txt
+!app
+!data
+data/*
+!data/plan.json
+
+# Never, even inside the folders above
+**/.env
+**/.env.*
+**/client_secret*.json
+**/*.db
+**/*.db-*
+**/*.sqlite*
+**/*.pem
+**/*.key
+**/__pycache__
+**/*.pyc
+**/.DS_Store

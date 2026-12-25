@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Health{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<section class="card">
+  <p class="card-title">Fitbit <span class="card-hint">via Google Health · sleep, resting HR, HRV</span></p>
+  {% if not g_configured %}
+    <p class="card-sub">Add <code>GOOGLE_CLIENT_ID</code>, <code>GOOGLE_CLIENT_SECRET</code> and <code>GOOGLE_REDIRECT_URI</code> to <code>.env</code>, then restart the app.</p>
+  {% elif not g_connected %}
+    <p class="card-sub">Read-only access to sleep and overnight vitals. No activity data.</p>
+    <a class="btn" href="/health/google/connect" {% if paste_mode %}target="_blank" rel="noopener"{% endif %}>Connect Google</a>
+    {% if paste_mode %}
+    <ol class="steps">
+      <li>Press <b>Connect Google</b> and approve. It opens in a new tab.</li>
+      <li>Google sends you to google.com. Copy that whole address from the address bar.</li>
+      <li>Paste it here within a few minutes.</li>
+    </ol>
+    <form class="paste" method="post" action="/health/google/paste">
+      <input name="url" type="url" required maxlength="4000" placeholder="https://www.google.com/?state=…&code=…" aria-label="Address after approving">
+      <button class="btn" type="submit">Finish</button>
+    </form>
+    {% endif %}
+  {% else %}
+    <p class="card-sub">Connected{% if g_last_sync %} · last health sync <span class="ts" data-ts="{{ g_last_sync }}"></span>{% endif %}
+      {% if refresh_expires_at %} · test login lasts until <span class="ts" data-ts="{{ refresh_expires_at }}"></span>{% endif %}</p>
+    <div class="row-btns">
+      <form method="post" action="/health/google/sync"><button class="btn" type="submit">Sync health</button></form>
+      <form method="post" action="/health/google/disconnect"><button class="btn ghost" type="submit">Disconnect</button></form>
+    </div>
+  {% endif %}
+</section>
+
+<section class="card">
+  <p class="card-title">Recent nights</p>
+  {% if rows %}
+  <table class="mt-table">
+    <thead><tr><th scope="col">Morning</th><th scope="col">Sleep</th><th scope="col">Deep</th><th scope="col">REM</th><th scope="col">RHR</th><th scope="col">HRV</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr><td>{{ r.date[5:] }}</td>
+        <td>{% if r.sleep_min %}{{ (r.sleep_min // 60)|int }}h {{ '%02d' % (r.sleep_min % 60)|int }}{% else %}–{% endif %}</td>
+        <td>{{ r.deep_min|int if r.deep_min else '–' }}</td><td>{{ r.rem_min|int if r.rem_min else '–' }}</td>
+        <td>{{ r.rhr|round|int if r.rhr else '–' }}</td><td>{{ r.hrv|round|int if r.hrv else '–' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="card-sub">Nothing yet. Connect and sync.</p>{% endif %}
+</section>
+{% endblock %}
+{% block scripts %}
+<script>document.querySelectorAll('.ts').forEach(function (e) { e.textContent = new Date(e.dataset.ts * 1000).toLocaleString(); });</script>
+{% endblock %}
